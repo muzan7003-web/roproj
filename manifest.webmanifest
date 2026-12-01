@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "PashuRaksha Odisha",
+  "short_name": "PashuRaksha",
+  "description": "Animal care, community reporting and One Health field app for Odisha.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B2520",
+  "theme_color": "#0B2520",
+  "icons": [
+    {
+      "src": "/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

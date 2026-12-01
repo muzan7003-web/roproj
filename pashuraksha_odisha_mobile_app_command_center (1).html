@@ -1,0 +1,3122 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="kalinga">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PashuRaksha Odisha — AI Mobile App &amp; ULB Command Center</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Real In-Browser Computer Vision: TensorFlow.js & COCO-SSD -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Oriya:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --stage-bg: radial-gradient(circle at 20% 15%, #163b33 0%, #091512 60%, #050a09 100%);
+      --app-bg: #F6F7F5;
+      --card-bg: #FFFFFF;
+      --card-subtle: #F1F5F9;
+      --text-main: #0F172A;
+      --text-muted: #64748B;
+      --border-subtle: #E2E8F0;
+      --header-grad: linear-gradient(135deg, #0B2520 0%, #134E41 100%);
+      --nav-glass: rgba(255, 255, 255, 0.92);
+      --accent-primary: #0F5C4C;
+      --accent-gold: #F59E0B;
+    }
+
+    html[data-theme="midnight"] {
+      --stage-bg: radial-gradient(circle at 80% 10%, #172554 0%, #090D16 55%, #030508 100%);
+      --app-bg: #090D16;
+      --card-bg: #111827;
+      --card-subtle: #1E293B;
+      --text-main: #F8FAFC;
+      --text-muted: #94A3B8;
+      --border-subtle: #1F2937;
+      --header-grad: linear-gradient(135deg, #090D16 0%, #0F2922 100%);
+      --nav-glass: rgba(17, 24, 39, 0.92);
+      --accent-primary: #10B981;
+      --accent-gold: #F59E0B;
+    }
+
+    html[data-theme="daylight"] {
+      --stage-bg: radial-gradient(circle at 50% 0%, #E0F2FE 0%, #CBD5E1 100%);
+      --app-bg: #F8FAFC;
+      --card-bg: #FFFFFF;
+      --card-subtle: #F1F5F9;
+      --text-main: #0F172A;
+      --text-muted: #475569;
+      --border-subtle: #CBD5E1;
+      --header-grad: linear-gradient(135deg, #0369A1 0%, #0F766E 100%);
+      --nav-glass: rgba(255, 255, 255, 0.95);
+      --accent-primary: #0284C7;
+      --accent-gold: #F59E0B;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Oriya', sans-serif;
+      background: var(--stage-bg);
+      color: var(--text-main);
+      margin: 0;
+      min-height: 100vh;
+      transition: background 0.3s ease;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Custom Scrollbars */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .app-scroll::-webkit-scrollbar { width: 4px; }
+    .app-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 99px; }
+
+    /* App Surface Variables */
+    .app-canvas {
+      background-color: var(--app-bg);
+      color: var(--text-main);
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .app-header-bg { background: var(--header-grad); }
+    .app-card {
+      background-color: var(--card-bg);
+      border-color: var(--border-subtle);
+      color: var(--text-main);
+    }
+    .app-subtle {
+      background-color: var(--card-subtle);
+      border-color: var(--border-subtle);
+    }
+    .bottom-nav-glass {
+      background: var(--nav-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border-subtle);
+    }
+    body.camera-open { overflow: hidden; }
+    #appShell.camera-open {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      max-width: none;
+      min-height: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      overflow: hidden;
+      z-index: 100;
+    }
+    #appShell.camera-open #appScrollContainer { overflow: visible !important; }
+    #cameraCard.camera-fullscreen {
+      position: absolute;
+      inset: 0;
+      z-index: 101;
+      display: flex;
+      width: 100%;
+      height: 100%;
+      flex-direction: column;
+      border-radius: 0 !important;
+      background: #020617;
+    }
+    #cameraCard.camera-fullscreen #cameraViewfinder {
+      flex: 1 1 auto;
+      height: auto;
+      min-height: 0;
+    }
+    #cameraCard.camera-fullscreen #cameraDetails { display: none; }
+
+    /* Dark theme form & utility helpers */
+    html[data-theme="midnight"] select,
+    html[data-theme="midnight"] input[type="text"] {
+      background-color: #1E293B;
+      color: #F8FAFC;
+      border-color: #334155;
+    }
+
+    /* Realistic Smartphone Frame on Desktop */
+    @media (min-width: 640px) {
+      body.mode-mobile #appShell {
+        width: 416px;
+        height: 844px;
+        border-radius: 48px;
+        border: 11px solid #18181B;
+        box-shadow:
+          0 0 0 2px #3F3F46,
+          0 30px 70px -12px rgba(0, 0, 0, 0.72),
+          inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+        overflow: hidden;
+        position: relative;
+      }
+      body.mode-mobile #mobileStatusBar { display: flex; }
+      body.mode-mobile #dynamicIsland { display: block; }
+    }
+
+    /* Desktop Command Center Mode */
+    body.mode-desktop #appShell {
+      width: 100%;
+      max-width: 1340px;
+      min-height: calc(100vh - 84px);
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+    body.mode-desktop #mobileStatusBar,
+    body.mode-desktop #dynamicIsland { display: none !important; }
+    body.mode-desktop .desktop-grid-2 {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* Animations */
+    @keyframes scanSweep {
+      0%, 100% { top: 8%; }
+      50% { top: 88%; }
+    }
+    .laser-scan {
+      animation: scanSweep 2.2s ease-in-out infinite;
+    }
+    @keyframes pulseRadar {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      100% { transform: scale(2.3); opacity: 0; }
+    }
+    .pulse-node {
+      animation: pulseRadar 1.9s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.94) translateY(6px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.25s ease-out forwards; }
+
+    /* Ticket Notch Effect */
+    .reward-ticket {
+      border-left: 4px solid #F59E0B;
+    }
+  </style>
+</head>
+<body class="mode-mobile flex flex-col items-center justify-start sm:justify-center sm:py-4 sm:px-4">
+
+  <!-- FLOATING STUDIO TOOLBAR (VIEWPORT MODE, THEMES, ODIA & RESET) -->
+  <div class="w-full max-w-5xl px-3 py-2.5 sm:mb-3 flex flex-wrap items-center justify-between gap-2 z-50">
+    <!-- Left Brand Badge -->
+    <div class="flex items-center gap-2 text-white">
+      <div class="w-7 h-7 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center font-black text-xs shadow">
+        <i class="fa-solid fa-shield-dog"></i>
+      </div>
+      <span class="text-xs sm:text-sm font-extrabold tracking-tight">PashuRaksha <span class="text-amber-400">Odisha</span></span>
+      <span class="hidden md:inline-block text-[10px] mono bg-white/10 text-emerald-300 px-2 py-0.5 rounded-full border border-white/15">
+        ABC-2023 &amp; ONE HEALTH APP
+      </span>
+    </div>
+
+    <!-- Center / Right Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+      <!-- Mobile App vs Desktop Command View Toggle -->
+      <div class="bg-black/40 backdrop-blur border border-white/15 rounded-full p-0.5 flex items-center">
+        <button onclick="setViewportMode('mobile')" id="btnModeMobile" class="px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-mobile-screen-button"></i>
+          <span data-i18n="mobileApp">Mobile App</span>
+        </button>
+        <button onclick="setViewportMode('desktop')" id="btnModeDesktop" class="px-3 py-1 rounded-full text-[11px] font-bold text-slate-200 hover:text-white transition flex items-center gap-1.5">
+          <i class="fa-solid fa-desktop"></i>
+          <span data-i18n="desktopCommand">Desktop Command</span>
+        </button>
+      </div>
+
+      <!-- 3-Theme Switcher -->
+      <div class="bg-black/40 backdrop-blur border border-white/15 rounded-full p-0.5 flex items-center">
+        <button onclick="setTheme('kalinga')" id="themePill-kalinga" class="theme-btn px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-600 text-white transition">
+          Kalinga
+        </button>
+        <button onclick="setTheme('midnight')" id="themePill-midnight" class="theme-btn px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-300 hover:text-white transition">
+          Midnight
+        </button>
+        <button onclick="setTheme('daylight')" id="themePill-daylight" class="theme-btn px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-300 hover:text-white transition">
+          Daylight
+        </button>
+      </div>
+
+      <!-- Odia Toggle & Reset -->
+      <button onclick="toggleLanguage()" class="bg-black/40 hover:bg-black/60 backdrop-blur border border-white/15 text-amber-300 text-[11px] font-bold px-2.5 py-1.5 rounded-full transition">
+        <i class="fa-solid fa-language mr-1"></i><span id="langLabel">ଓଡ଼ିଆ</span>
+      </button>
+      <button onclick="togglePptCleanMode()" id="btnPptMode" class="bg-black/40 hover:bg-black/60 backdrop-blur border border-white/15 text-sky-300 text-[11px] font-bold px-2.5 py-1.5 rounded-full transition" title="Toggle Clean PPT Screenshot Mode">
+        <i class="fa-solid fa-crop-simple mr-1"></i><span>PPT Frame</span>
+      </button>
+      <button onclick="resetDemoState()" class="bg-black/40 hover:bg-black/60 backdrop-blur border border-white/15 text-slate-200 text-[11px] font-bold px-2.5 py-1.5 rounded-full transition" title="Reset Demo">
+        <i class="fa-solid fa-rotate-right"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- REALISTIC SMARTPHONE SHELL / EXPANDABLE COMMAND CONTAINER               -->
+  <!-- ======================================================================= -->
+  <div id="appShell" class="app-canvas w-full min-h-screen sm:min-h-0 flex flex-col justify-between relative">
+
+    <!-- iOS / Android Realistic Status Bar (Visible in Mobile App View) -->
+    <div id="mobileStatusBar" class="hidden app-header-bg text-white px-6 pt-2.5 pb-1 items-center justify-between text-[11px] font-bold select-none relative z-30">
+      <span id="livePhoneClock" class="mono">09:41</span>
+      <!-- Dynamic Island Camera Notch -->
+      <div id="dynamicIsland" class="hidden w-24 h-5 bg-black rounded-full mx-auto flex items-center justify-end px-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-950 border border-emerald-500/40"></span>
+      </div>
+      <div class="flex items-center gap-1.5 text-[10px]">
+        <span id="backendStatus" title="Backend status: offline" class="text-slate-300">Offline</span>
+        <i class="fa-solid fa-signal"></i>
+        <i class="fa-solid fa-wifi"></i>
+        <i class="fa-solid fa-battery-full text-emerald-300"></i>
+      </div>
+    </div>
+
+    <!-- APP TOP BAR (PROFILE, STREAK, ULB SWITCHER & KARMA WALLET) -->
+    <header class="app-header-bg text-white px-4 pt-2 pb-3.5 shadow-md z-20 shrink-0">
+      <div class="flex items-center justify-between gap-2">
+        <!-- User Profile + Streak -->
+        <div class="flex items-center gap-2.5">
+          <div class="relative">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 flex items-center justify-center font-black text-base shadow-md">
+              <i class="fa-solid fa-paw"></i>
+            </div>
+            <span class="absolute -bottom-1 -right-1 bg-emerald-500 text-slate-950 text-[9px] font-black px-1 rounded-md border border-slate-900">
+              LVL 2
+            </span>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span id="appUserTitle" class="font-extrabold text-sm tracking-tight">Prani Mitra</span>
+              <span class="bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">
+                <i class="fa-solid fa-fire text-amber-400"></i> 7d
+              </span>
+            </div>
+            <!-- Compact Odisha ULB Selector -->
+            <div class="flex items-center gap-1 text-[11px] text-emerald-200 mt-0.5">
+              <i class="fa-solid fa-location-dot text-amber-400 text-[10px]"></i>
+              <select id="ulbSelector" onchange="switchUlb(this.value)" class="bg-transparent font-bold text-white focus:outline-none cursor-pointer pr-1">
+                <option value="bmc" class="text-slate-900">Bhubaneswar (BMC)</option>
+                <option value="cmc" class="text-slate-900">Cuttack (CMC)</option>
+                <option value="puri" class="text-slate-900">Puri Municipality</option>
+                <option value="rourkela" class="text-slate-900">Rourkela (RMC)</option>
+                <option value="berhampur" class="text-slate-900">Berhampur (BeMC)</option>
+                <option value="sambalpur" class="text-slate-900">Sambalpur (SMC)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Karma Wallet Pill -->
+        <button onclick="switchTab('spot')" class="bg-black/25 hover:bg-black/35 border border-amber-400/35 rounded-2xl px-3 py-1.5 flex items-center gap-2 text-left transition">
+          <div class="w-7 h-7 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center text-xs">
+            <i class="fa-solid fa-coins"></i>
+          </div>
+          <div>
+            <div class="text-[9px] uppercase tracking-wider text-slate-300 font-bold" data-i18n="karmaPts">Karma Pts</div>
+            <div class="text-xs font-black mono text-white leading-tight">
+              <span id="hdrVerifiedPts">240</span>
+              <span class="text-amber-300 text-[10px] font-semibold">(+<span id="hdrPendingPts">20</span>)</span>
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <!-- XP Progress Bar to Certified Prani Mitra -->
+      <div class="mt-2.5 bg-black/20 rounded-xl p-2 border border-white/10">
+        <div class="flex justify-between text-[10px] font-bold mb-1">
+          <span id="xpBannerText" class="text-emerald-200">Next Rank: BMC Certified Prani Mitra</span>
+          <span class="mono text-amber-300"><span id="xpVal">240</span> / 300 XP</span>
+        </div>
+        <div class="w-full h-1.5 bg-black/40 rounded-full overflow-hidden">
+          <div id="xpFillBar" class="h-full bg-gradient-to-r from-amber-400 via-amber-500 to-emerald-400 rounded-full transition-all duration-500" style="width: 80%"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- IN-APP TOAST NOTIFICATION -->
+    <div id="appToast" class="hidden absolute top-28 left-3 right-3 z-50 bg-slate-900/95 text-white border border-amber-400/50 rounded-2xl p-3 shadow-2xl flex items-start gap-2.5 animate-pop">
+      <i id="appToastIcon" class="fa-solid fa-circle-check text-emerald-400 text-base mt-0.5"></i>
+      <div class="flex-1 text-xs">
+        <div id="appToastTitle" class="font-extrabold text-amber-300">Alert</div>
+        <div id="appToastMsg" class="text-slate-200 mt-0.5 leading-snug">Message</div>
+      </div>
+      <button onclick="hideToast()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SCROLLABLE APP CONTENT AREA (5 NATIVE TABS)                           -->
+    <!-- ===================================================================== -->
+    <div id="appScrollContainer" class="flex-1 overflow-y-auto app-scroll px-4 pt-3.5 pb-24 space-y-4">
+
+      <!-- =================================================================== -->
+      <!-- TAB 1: SPOTTER & AI CAMERA (CITIZEN GAMIFICATION HOME)              -->
+      <!-- =================================================================== -->
+      <section id="view-spot" class="tab-view space-y-4">
+        <div class="desktop-grid-2 space-y-4 sm:space-y-0">
+          <!-- Left / Primary Column: AI Viewfinder + 3-Sec Symptom Triage -->
+          <div class="space-y-3.5">
+            <!-- AI Camera Card -->
+            <div id="cameraCard" class="app-card rounded-3xl border shadow-sm overflow-hidden">
+              <!-- Camera Top Strip -->
+              <div class="px-3.5 py-2.5 flex items-center justify-between gap-1.5 border-b border-slate-200/60">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span id="aiEngineDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+                  <span id="aiCamTitle" class="text-[11px] font-extrabold truncate">Loading on-device species suggestions…</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button id="btnCaptureGeo" type="button" onclick="geoCapture()" disabled class="text-[10px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-1 rounded-full flex items-center gap-1 transition disabled:opacity-50" title="Capture photo and GPS">
+                    <i class="fa-solid fa-camera text-[9px]"></i>
+                    <span data-i18n="scanBtn">Capture</span>
+                  </button>
+                  <button id="btnToggleWebcam" type="button" onclick="toggleLiveWebcam()" class="text-[10px] font-bold bg-slate-900 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-full flex items-center gap-1 transition">
+                    <i class="fa-solid fa-video text-amber-400 text-[9px]"></i>
+                    <span id="webcamLabel">Start Camera</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Interactive Viewfinder Box -->
+              <div id="cameraViewfinder" class="relative h-56 bg-slate-950 overflow-hidden flex items-center justify-center">
+                <!-- Rule of thirds subtle grid -->
+                <div class="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-20 z-10">
+                  <div class="border-r border-b border-white"></div>
+                  <div class="border-r border-b border-white"></div>
+                  <div class="border-b border-white"></div>
+                  <div class="border-r border-b border-white"></div>
+                  <div class="border-r border-b border-white"></div>
+                  <div class="border-b border-white"></div>
+                  <div class="border-r border-white"></div>
+                  <div class="border-r border-white"></div>
+                  <div></div>
+                </div>
+
+                <video id="webcamVideo" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
+
+                <!-- Stylized Vector Street Dog Preview -->
+                <div id="svgDogStage" class="w-full h-full relative flex items-center justify-center">
+                  <svg id="presetDogSvg" viewBox="0 0 360 200" class="w-full h-full">
+                    <defs>
+                      <linearGradient id="streetGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#090D16" />
+                        <stop offset="100%" stop-color="#1E293B" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="360" height="200" fill="url(#streetGrad)" />
+                    <line x1="0" y1="168" x2="360" y2="168" stroke="#334155" stroke-width="2" />
+                    <g transform="translate(105, 18)">
+                      <!-- Left Ear -->
+                      <polygon id="svgLeftEar" points="22,45 5,5 48,28" fill="#B45309" />
+                      <!-- Right Ear -->
+                      <polygon id="svgRightEar" points="128,45 145,5 102,28" fill="#B45309" />
+                      <!-- Statutory Right-Ear V-Notch Cutout -->
+                      <polygon id="vNotchPolygon" points="133,18 143,14 139,26" fill="#090D16" class="hidden" />
+                      <!-- Head -->
+                      <ellipse id="svgHead" cx="75" cy="76" rx="52" ry="48" fill="#D97706" />
+                      <!-- Muzzle -->
+                      <ellipse id="svgMuzzle" cx="75" cy="94" rx="25" ry="20" fill="#FDE68A" />
+                      <!-- Nose -->
+                      <ellipse cx="75" cy="84" rx="9" ry="6" fill="#0F172A" />
+                      <!-- Eyes -->
+                      <circle cx="54" cy="64" r="5.5" fill="#0F172A" />
+                      <circle cx="56" cy="62" r="2" fill="#FFFFFF" />
+                      <circle cx="96" cy="64" r="5.5" fill="#0F172A" />
+                      <circle cx="98" cy="62" r="2" fill="#FFFFFF" />
+                    </g>
+                  </svg>
+                </div>
+
+                <!-- Live AI Detection Overlay Canvas (Draws real COCO-SSD boxes, Ear ROI & Muzzle ROI) -->
+                <canvas id="aiOverlayCanvas" width="360" height="224" class="pointer-events-none absolute inset-0 w-full h-full z-15"></canvas>
+
+                <!-- Animated Laser Sweep -->
+                <div class="laser-scan absolute left-0 right-0 h-0.5 bg-emerald-400 shadow-[0_0_12px_#34d399] z-20"></div>
+
+                <!-- Top GPS Pill -->
+                <div class="absolute top-2.5 left-2.5 bg-black/75 backdrop-blur text-white text-[10px] mono px-2.5 py-1 rounded-full flex items-center gap-1.5 z-20 border border-white/10">
+                  <i class="fa-solid fa-location-crosshairs text-amber-400"></i>
+                  <span id="camGpsText">GPS not captured</span>
+                </div>
+
+                <!-- Bottom AI Status Pill -->
+                <div id="aiScanPill" class="absolute bottom-2.5 left-2.5 right-2.5 bg-amber-500/95 text-slate-950 rounded-2xl px-3 py-2 flex items-center justify-between shadow-lg z-20">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <i id="aiScanIcon" class="fa-solid fa-triangle-exclamation text-sm shrink-0"></i>
+                    <div class="min-w-0">
+                      <div id="aiScanHeadline" class="text-[11px] font-black leading-tight truncate">UNVERIFIED • No Ear V-Notch</div>
+                      <div id="aiScanSubline" class="text-[10px] font-semibold leading-tight truncate">Muzzle #MZ-8841 • +10 Tentative &amp; +50 Verified Pts</div>
+                    </div>
+                  </div>
+                  <span id="aiConfScore" class="mono text-[11px] font-black bg-black/15 px-2 py-0.5 rounded-lg shrink-0 ml-1">96.4%</span>
+                </div>
+              </div>
+
+              <div id="cameraDetails" class="p-3 flex items-center gap-2 bg-slate-500/5">
+                <img id="capturedPhotoPreview" class="hidden w-14 h-14 object-cover rounded-lg border border-slate-300" alt="Captured animal preview" />
+                <div class="min-w-0 flex-1">
+                  <div id="captureStatus" class="text-[10px] font-extrabold text-slate-500">Start camera to take a geotagged photo.</div>
+                  <div id="similarAnimalPanel" class="hidden mt-1 text-[10px] font-bold text-emerald-700">Possible photo similarities · not identity matches.</div>
+                  <div id="similarAnimalResults" class="space-y-1"></div>
+                </div>
+                <button id="btnNewAnimal" type="button" onclick="clearAnimalMatch()" class="hidden text-[10px] font-bold text-slate-600 underline">New animal</button>
+              </div>
+            </div>
+
+            <!-- Ward & Quick 3-Second Symptom Triage Card -->
+            <div class="app-card rounded-3xl border shadow-sm p-4 space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1" data-i18n="wardLabel">Ward / Locality (ସ୍ଥାନ)</label>
+                  <select id="spotWardSelect" onchange="updateCamGps()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600"></select>
+                </div>
+                <div>
+                  <label for="spotAnimalType" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Animal Type</label>
+                  <select id="spotAnimalType" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold">
+                    <option value="Dog">Dog</option><option value="Cat">Cat</option><option value="Other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1" data-i18n="noteLabel">Coat &amp; Landmark Note</label>
+                  <input id="spotNoteInput" type="text" maxlength="500" placeholder="Coat, condition or nearby landmark" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+                </div>
+              </div>
+
+              <!-- 3-Second Bilingual Symptom Triage Pills -->
+              <div>
+                <div class="flex justify-between items-center mb-1.5">
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400" data-i18n="triageHeader">3-Sec Zoonotic &amp; Injury Triage (ଲକ୍ଷଣ)</span>
+                  <span class="text-[10px] text-emerald-600 font-bold" data-i18n="tapCond">Tap condition</span>
+                </div>
+                <div class="grid grid-cols-5 gap-1.5">
+                  <button type="button" onclick="selectSymptom('Normal')" id="symBtn-Normal" class="sym-pill border-2 border-emerald-600 bg-emerald-500/10 rounded-2xl py-2 px-1 text-center transition">
+                    <i class="fa-solid fa-face-smile text-emerald-600 text-sm"></i>
+                    <div class="text-[10px] font-extrabold mt-0.5" data-i18n="symNormal">Normal</div>
+                    <div class="text-[8px] text-slate-400">ସାଧାରଣ</div>
+                  </button>
+                  <button type="button" onclick="selectSymptom('Accident SOS')" id="symBtn-Accident SOS" class="sym-pill border border-slate-200 rounded-2xl py-2 px-1 text-center transition">
+                    <i class="fa-solid fa-kit-medical text-amber-500 text-sm"></i>
+                    <div class="text-[10px] font-extrabold mt-0.5" data-i18n="symInjury">Injury</div>
+                    <div class="text-[8px] text-slate-400">ଆହତ SOS</div>
+                  </button>
+                  <button type="button" onclick="selectSymptom('Drooling (Rabies Alert)')" id="symBtn-Drooling (Rabies Alert)" class="sym-pill border border-slate-200 rounded-2xl py-2 px-1 text-center transition">
+                    <i class="fa-solid fa-biohazard text-rose-500 text-sm"></i>
+                    <div class="text-[10px] font-extrabold mt-0.5" data-i18n="symDrooling">Drooling</div>
+                    <div class="text-[8px] text-rose-500 font-bold">ଜଳାତଙ୍କ</div>
+                  </button>
+                  <button type="button" onclick="selectSymptom('Skin / Mange')" id="symBtn-Skin / Mange" class="sym-pill border border-slate-200 rounded-2xl py-2 px-1 text-center transition">
+                    <i class="fa-solid fa-virus text-orange-500 text-sm"></i>
+                    <div class="text-[10px] font-extrabold mt-0.5" data-i18n="symMange">Mange</div>
+                    <div class="text-[8px] text-slate-400">ଚର୍ମ ରୋଗ</div>
+                  </button>
+                  <button type="button" onclick="selectSymptom('Aggressive')" id="symBtn-Aggressive" class="sym-pill border border-slate-200 rounded-2xl py-2 px-1 text-center transition">
+                    <i class="fa-solid fa-bolt text-rose-600 text-sm"></i>
+                    <div class="text-[10px] font-extrabold mt-0.5" data-i18n="symAggro">Aggro</div>
+                    <div class="text-[8px] text-rose-500 font-bold">ସତର୍କ</div>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Gemini Multimodal Veterinary Triage & Zoonotic Risk Copilot -->
+              <div class="pt-0.5">
+                <button type="button" id="btnGeminiVetTriage" onclick="runGeminiVetTriage()" class="w-full bg-slate-900 hover:bg-slate-800 border border-amber-400/50 text-amber-300 font-extrabold py-2.5 px-3.5 rounded-2xl shadow flex items-center justify-center gap-2 text-xs transition">
+                  <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
+                  <span data-i18n="aiVetBtn">AI Vet Triage &amp; Zoonotic Risk Assessment (Gemini Vision)</span>
+                </button>
+                <div id="geminiVetResultCard" class="hidden mt-2.5 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3 text-xs space-y-1.5 animate-pop">
+                  <div class="flex items-center justify-between">
+                    <span class="font-black text-amber-700 flex items-center gap-1.5">
+                      <i class="fa-solid fa-robot"></i>
+                      <span id="geminiVetBadge">GEMINI MULTIMODAL VET ASSESSMENT</span>
+                    </span>
+                    <span id="geminiVetUrgency" class="mono text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-600 text-white">LOW RISK</span>
+                  </div>
+                  <p id="geminiVetSummary" class="text-[11px] leading-relaxed text-slate-700"></p>
+                  <div id="geminiVetOdia" class="text-[11px] font-semibold text-emerald-800 bg-white/70 rounded-xl p-2 border border-emerald-200"></div>
+                </div>
+              </div>
+
+              <!-- Vibrant Gradient Submit CTA -->
+              <button id="btnSubmitSpot" onclick="submitSpotterReport()" disabled class="w-full bg-gradient-to-r from-[#0F5C4C] to-emerald-600 hover:from-emerald-700 hover:to-emerald-500 text-white font-extrabold py-3.5 px-4 rounded-2xl shadow-lg flex items-center justify-center gap-2 text-xs sm:text-sm transition active:scale-[0.99] disabled:opacity-50">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>Submit Geo-Tagged Report • +10 Tentative Pts</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right / Secondary Column: Rewards Carousel & Escrow Log -->
+          <div class="space-y-3.5">
+            <!-- Horizontal Scrollable Zero-Burden Rewards Carousel -->
+            <div class="app-card rounded-3xl border shadow-sm p-4">
+              <div class="flex items-center justify-between mb-2.5">
+                <div>
+                  <h3 class="text-xs font-black uppercase tracking-wider text-emerald-600" data-i18n="rewardsTitle">Zero-Burden Rewards Store</h3>
+                  <p class="text-[11px] text-slate-500" data-i18n="rewardsSub">Redeem verified Karma points for Odisha civic perks</p>
+                </div>
+                <span class="mono text-xs font-extrabold bg-emerald-500/15 text-emerald-700 px-2.5 py-1 rounded-full">
+                  <span id="walletBalInline">240</span> <span data-i18n="ptsUnit">pts</span>
+                </span>
+              </div>
+
+              <div class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+                <!-- Reward 1 -->
+                <div class="reward-ticket min-w-[205px] app-subtle rounded-2xl border p-3 flex flex-col justify-between shrink-0">
+                  <div>
+                    <div class="flex items-center justify-between">
+                      <span class="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-600 flex items-center justify-center text-sm"><i class="fa-solid fa-bus"></i></span>
+                      <span class="mono text-[10px] font-bold text-slate-400">CRUT ODISHA</span>
+                    </div>
+                    <div class="text-xs font-extrabold mt-2" data-i18n="rewBusTitle">Ama Bus 50% Pass</div>
+                    <div class="text-[10px] text-slate-500 mt-0.5" data-i18n="rewBusSub">Bhubaneswar &amp; Cuttack routes</div>
+                  </div>
+                  <button onclick="redeemPerk('Ama Bus 50% Transit Pass', 100)" class="mt-3 w-full bg-slate-900 hover:bg-emerald-700 text-white text-[11px] font-bold py-1.5 rounded-xl mono transition" data-i18n="rewBusBtn">
+                    Redeem • 100 pts
+                  </button>
+                </div>
+
+                <!-- Reward 2 -->
+                <div class="reward-ticket min-w-[205px] app-subtle rounded-2xl border p-3 flex flex-col justify-between shrink-0">
+                  <div>
+                    <div class="flex items-center justify-between">
+                      <span class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center text-sm"><i class="fa-solid fa-bicycle"></i></span>
+                      <span class="mono text-[10px] font-bold text-slate-400">SMART CITY</span>
+                    </div>
+                    <div class="text-xs font-extrabold mt-2" data-i18n="rewCycleTitle">Mo Cycle 5 Free Rides</div>
+                    <div class="text-[10px] text-slate-500 mt-0.5" data-i18n="rewCycleSub">All docking stations</div>
+                  </div>
+                  <button onclick="redeemPerk('Mo Cycle 5 Free Rides', 80)" class="mt-3 w-full bg-slate-900 hover:bg-emerald-700 text-white text-[11px] font-bold py-1.5 rounded-xl mono transition" data-i18n="rewCycleBtn">
+                    Redeem • 80 pts
+                  </button>
+                </div>
+
+                <!-- Reward 3 -->
+                <div class="reward-ticket min-w-[205px] app-subtle rounded-2xl border p-3 flex flex-col justify-between shrink-0">
+                  <div>
+                    <div class="flex items-center justify-between">
+                      <span class="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center text-sm"><i class="fa-solid fa-mug-hot"></i></span>
+                      <span class="mono text-[10px] font-bold text-slate-400">SPONSOR</span>
+                    </div>
+                    <div class="text-xs font-extrabold mt-2" data-i18n="rewCafeTitle">Campus Cafe ₹150</div>
+                    <div class="text-[10px] text-slate-500 mt-0.5" data-i18n="rewCafeSub">KIIT / Saheed Nagar cafes</div>
+                  </div>
+                  <button onclick="redeemPerk('Campus Cafe ₹150 Voucher', 150)" class="mt-3 w-full bg-slate-900 hover:bg-emerald-700 text-white text-[11px] font-bold py-1.5 rounded-xl mono transition" data-i18n="rewCafeBtn">
+                    Redeem • 150 pts
+                  </button>
+                </div>
+
+                <!-- Reward 4 -->
+                <div class="reward-ticket min-w-[215px] bg-amber-500/10 rounded-2xl border border-amber-400/50 p-3 flex flex-col justify-between shrink-0">
+                  <div>
+                    <div class="flex items-center justify-between">
+                      <span class="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center text-sm"><i class="fa-solid fa-shield-heart"></i></span>
+                      <span class="mono text-[10px] font-bold text-amber-600">ABC-2023 ID</span>
+                    </div>
+                    <div class="text-xs font-extrabold mt-2" data-i18n="rewIdTitle">Prani Mitra Feeder ID</div>
+                    <div class="text-[10px] text-slate-500 mt-0.5" data-i18n="rewIdSub">Official ULB legal protection</div>
+                  </div>
+                  <button onclick="redeemPerk('Official BMC Prani Mitra Feeder ID', 200, true)" class="mt-3 w-full bg-amber-500 hover:bg-amber-600 text-slate-950 text-[11px] font-black py-1.5 rounded-xl mono transition" data-i18n="rewIdBtn">
+                    Unlock • 200 pts
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Anti-Spam Escrow Activity Feed -->
+            <div class="app-card rounded-3xl border shadow-sm p-4">
+              <div class="flex items-center justify-between mb-2.5">
+                <h3 class="text-xs font-black uppercase tracking-wider text-slate-400" data-i18n="escrowTitle">Live Spotter Escrow Feed</h3>
+                <span class="text-[10px] font-bold text-amber-600"><i class="fa-solid fa-lock mr-1"></i><span data-i18n="escrowSub">Vet Verify Unlocks +50</span></span>
+              </div>
+              <div id="spotterHistoryList" class="space-y-2 max-h-52 overflow-y-auto pr-0.5"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 2: ULB GIS COMMAND MAP & CLUSTER VAN ROUTING                    -->
+      <!-- =================================================================== -->
+      <section id="view-map" class="tab-view hidden space-y-4">
+        <!-- WHO Herd Immunity & Cluster KPI Strip -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="app-card rounded-2xl border p-3.5 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-extrabold uppercase text-slate-400" data-i18n="herdImmunity">Herd Immunity</span>
+              <span class="text-[10px] font-bold text-amber-600 bg-amber-500/15 px-1.5 py-0.5 rounded-full" data-i18n="goal70">Goal ≥70%</span>
+            </div>
+            <div class="text-2xl font-black text-emerald-600 mono mt-1"><span id="mapHerdPct">68.4</span>%</div>
+            <div class="w-full h-1.5 bg-slate-200 rounded-full mt-2 overflow-hidden">
+              <div id="mapHerdBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 68.4%"></div>
+            </div>
+          </div>
+
+          <div class="app-card rounded-2xl border p-3.5 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-extrabold uppercase text-slate-400" data-i18n="clustersTitle">5+ Dog Clusters</span>
+              <span class="text-[10px] font-bold text-rose-500 bg-rose-500/15 px-1.5 py-0.5 rounded-full" data-i18n="autoBatch">Auto-Batch</span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span id="mapClusterCount" class="text-2xl font-black text-amber-500 mono">2</span>
+              <span class="text-[11px] text-slate-500 font-semibold">(<span id="mapUnverifiedTotal">17</span> <span data-i18n="unverifiedPins">unverified pins</span>)</span>
+            </div>
+            <div class="text-[10px] text-emerald-600 font-bold mt-1.5" data-i18n="fuelSave">Cuts van fuel waste ~40%</div>
+          </div>
+        </div>
+
+        <div class="desktop-grid-2 space-y-4 sm:space-y-0">
+          <!-- Interactive Vector GIS City Map -->
+          <div class="app-card rounded-3xl border shadow-sm p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 id="gisCityTitle" class="text-sm font-black">BMC Ward GIS Heatmap</h2>
+                <p class="text-[11px] text-slate-500" data-i18n="gisSubtitle">Tap any ward cluster node to route catching van</p>
+              </div>
+              <div class="flex items-center gap-2 text-[10px] font-bold">
+                <button id="btnToggleLiveMap" type="button" onclick="toggleLiveMap()" class="rounded-lg bg-emerald-700 px-2 py-1 text-white">Live Map</button>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>SOS</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>5+</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span><span data-i18n="safeLegend">Safe</span></span>
+              </div>
+            </div>
+
+            <div id="liveMapContainer" class="hidden relative rounded-2xl overflow-hidden border border-slate-300 bg-slate-100 h-80">
+              <div id="liveMapStatus" class="absolute inset-0 z-10 flex items-center justify-center p-4 text-center text-xs font-semibold text-slate-600">Live map is loading…</div>
+            </div>
+            <div id="vectorMapContainer" class="relative rounded-2xl overflow-hidden border border-slate-700 bg-[#0A1628] h-80">
+              <svg viewBox="0 0 600 380" class="w-full h-full">
+                <!-- Grid -->
+                <g stroke="#1E3A5F" stroke-width="0.7" opacity="0.45">
+                  <line x1="0" y1="95" x2="600" y2="95" />
+                  <line x1="0" y1="190" x2="600" y2="190" />
+                  <line x1="0" y1="285" x2="600" y2="285" />
+                  <line x1="150" y1="0" x2="150" y2="380" />
+                  <line x1="300" y1="0" x2="300" y2="380" />
+                  <line x1="450" y1="0" x2="450" y2="380" />
+                </g>
+
+                <!-- Waterway / Coastline -->
+                <path d="M 520 0 Q 490 140 540 260 T 510 380" fill="none" stroke="#0284C7" stroke-width="22" opacity="0.45" />
+                <text id="svgRiverName" x="532" y="185" fill="#7DD3FC" font-size="10" font-weight="bold" transform="rotate(82 532,185)">KUAKHAI RIVER</text>
+
+                <!-- Highway -->
+                <path d="M 40 310 L 230 220 L 380 135 L 495 35" fill="none" stroke="#334155" stroke-width="10" />
+                <path d="M 40 310 L 230 220 L 380 135 L 495 35" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="6 6" />
+                <text id="svgHighwayName" x="245" y="232" fill="#94A3B8" font-size="10" font-weight="bold" transform="rotate(-27 245,232)">NH-16 CORRIDOR</text>
+
+                <!-- Ward Zones -->
+                <polygon points="210,25 360,25 370,125 220,130" fill="#10B981" stroke="#34D399" stroke-width="1.2" opacity="0.14" />
+                <polygon points="365,130 475,130 475,235 350,235" fill="#F59E0B" stroke="#FBBF24" stroke-width="1.2" opacity="0.16" />
+                <polygon points="215,135 355,135 345,230 205,225" fill="#38BDF8" stroke="#7DD3FC" stroke-width="1.2" opacity="0.14" />
+                <polygon points="235,240 395,240 390,355 230,350" fill="#10B981" stroke="#34D399" stroke-width="1.2" opacity="0.14" />
+                <polygon points="55,220 200,220 195,335 50,330" fill="#F43F5E" stroke="#FB7185" stroke-width="1.2" opacity="0.18" />
+
+                <!-- Animated Van Route Line -->
+                <line id="gisVanRoute" x1="300" y1="190" x2="285" y2="78" stroke="#38BDF8" stroke-width="3" stroke-dasharray="6 4" />
+
+                <!-- Dynamic Ward Cluster Pins -->
+                <g id="gisClusterLayer"></g>
+
+                <!-- ABC Kennel Van Hub -->
+                <g transform="translate(284, 178)">
+                  <rect x="0" y="0" width="32" height="22" rx="6" fill="#0F172A" stroke="#38BDF8" stroke-width="2" />
+                  <text x="16" y="14" text-anchor="middle" fill="#38BDF8" font-size="9" font-family="monospace" font-weight="bold">VAN</text>
+                </g>
+              </svg>
+
+              <!-- Floating Bottom Ward Action Card -->
+              <div class="absolute bottom-2.5 left-2.5 right-2.5 bg-slate-900/95 backdrop-blur border border-slate-700 text-white rounded-2xl p-3 shadow-xl">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div id="selWardTitle" class="text-xs font-extrabold">Ward 1 • Patia / KIIT Square</div>
+                    <div id="selWardMeta" class="text-[10px] text-slate-300 mt-0.5">6 unverified • Sterilized: 64% • Risk: High</div>
+                  </div>
+                  <button onclick="verifyWardCluster(state.selectedWardKey)" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-black px-3 py-2 rounded-xl shrink-0 flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-truck-fast"></i>
+                    <span data-i18n="dispatchVerify">Dispatch &amp; Verify</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dispatch Queue & SOS Alerts -->
+          <div class="space-y-3.5">
+            <!-- Gemini AI One Health Outbreak & Dispatch Advisor -->
+            <div class="app-card rounded-3xl border border-amber-400/50 shadow-sm p-4 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="mono text-[10px] font-extrabold text-amber-600 uppercase">GEMINI ONE HEALTH COPILOT</span>
+                  <h3 class="text-xs font-black" data-i18n="aiAdvisorTitle">AI Outbreak &amp; Van Dispatch Advisor</h3>
+                </div>
+                <button type="button" id="btnAiDispatchPlan" onclick="runGeminiDispatchAdvisor('map')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-[11px] font-black px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow transition shrink-0">
+                  <i class="fa-solid fa-sparkles"></i>
+                  <span data-i18n="generatePlanBtn">Generate Plan</span>
+                </button>
+              </div>
+              <div id="aiDispatchOutputMap" class="app-subtle rounded-2xl border p-3 text-[11px] text-slate-600 leading-relaxed" data-i18n="aiAdvisorPlaceholder">
+                Click <b>Generate Plan</b> to synthesize live ward clusters, sterilization gaps, and ABC Rules 2023 mobile vet van routing for <span class="font-bold">Bhubaneswar (BMC)</span>.
+              </div>
+            </div>
+
+            <div class="app-card rounded-3xl border shadow-sm p-4">
+              <div class="flex items-center justify-between mb-2.5">
+                <h3 class="text-xs font-black uppercase tracking-wider" data-i18n="dispatchQueue">Mobile Vet Van Dispatch Queue</h3>
+                <span class="mono text-[10px] font-bold text-emerald-600" data-i18n="clusterBatch">500m Cluster Batch</span>
+              </div>
+              <div id="wardQueueContainer" class="space-y-2"></div>
+            </div>
+
+            <div class="bg-rose-500/10 border border-rose-500/30 rounded-3xl p-4">
+              <h3 class="text-xs font-black uppercase tracking-wider text-rose-600 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span data-i18n="sosFeedTitle">Live Zoonotic &amp; Accident SOS Feed</span>
+              </h3>
+              <div id="sosFeedContainer" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 3: FIELD VET & ABC-2023 <=200m GEO-FENCE RADAR                  -->
+      <!-- =================================================================== -->
+      <section id="view-vet" class="tab-view hidden space-y-4">
+        <div class="desktop-grid-2 space-y-4 sm:space-y-0">
+          <!-- Interactive 200m Geo-Fence Radar Card -->
+          <div class="app-card rounded-3xl border shadow-sm p-4 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="mono text-[10px] font-extrabold text-emerald-600 uppercase">ABC RULES 2023 • RULE 11(19)</span>
+                <h2 class="text-base font-black" data-i18n="radarTitle">200m Release Geo-Fence Radar</h2>
+              </div>
+              <span id="radarStatusBadge" class="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700">
+                SAFE ZONE ✓
+              </span>
+            </div>
+
+            <!-- Circular Radar Visual + Animal Metadata -->
+            <div class="app-subtle rounded-2xl border p-3.5 flex items-center gap-4">
+              <svg viewBox="0 0 150 150" class="w-32 h-32 shrink-0">
+                <!-- Illegal Relocation Zone -->
+                <circle cx="75" cy="75" r="70" fill="#FEE2E2" stroke="#F87171" stroke-width="1.5" stroke-dasharray="4 3" />
+                <!-- Legal 200m Zone -->
+                <circle cx="75" cy="75" r="44" fill="#D1FAE5" stroke="#059669" stroke-width="2" />
+                <text x="75" y="38" text-anchor="middle" fill="#065F46" font-size="7.5" font-family="monospace" font-weight="bold">200m LIMIT</text>
+                <!-- Capture Origin -->
+                <circle cx="75" cy="75" r="5" fill="#0F172A" />
+                <text x="75" y="88" text-anchor="middle" fill="#0F172A" font-size="7.5" font-weight="bold">CAPTURE</text>
+                <!-- Live Van Position -->
+                <line id="radarLine" x1="75" y1="75" x2="85" y2="75" stroke="#059669" stroke-width="2" />
+                <circle id="radarDot" cx="85" cy="75" r="6" fill="#059669" stroke="#FFFFFF" stroke-width="2" />
+              </svg>
+
+              <div class="text-xs space-y-1.5 flex-1">
+                <div>
+                  <span class="text-[10px] uppercase text-slate-400 font-bold block" data-i18n="targetDogId">Target Dog ID</span>
+                  <span id="vetDogTarget" class="mono font-extrabold text-sm">BMC-BBSR-4719</span>
+                </div>
+                <div>
+                  <span class="text-[10px] uppercase text-slate-400 font-bold block" data-i18n="postOpLabel">Post-Op Recovery</span>
+                  <span class="text-emerald-600 font-bold" data-i18n="healedStatus">Day 4/4 Healed ✓</span>
+                </div>
+                <div>
+                  <span class="text-[10px] uppercase text-slate-400 font-bold block" data-i18n="mobileVanLabel">Mobile Van</span>
+                  <span class="mono font-semibold">#OD-02-BMC-04</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Interactive Distance Slider -->
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-xs font-bold">
+                <span data-i18n="vanDistLabel">Van Distance from Capture Spot:</span>
+                <span id="radarDistText" class="mono text-emerald-600">45m (Allowed)</span>
+              </div>
+              <input id="radarSlider" type="range" min="10" max="650" value="45" oninput="updateRadarDistance(this.value)" class="w-full accent-emerald-600 cursor-pointer" />
+              <div class="flex justify-between text-[10px] mono text-slate-400">
+                <span>0m Spot</span>
+                <span class="text-amber-600 font-bold">200m Limit</span>
+                <span class="text-rose-500">650m Locked</span>
+              </div>
+            </div>
+
+            <!-- Statutory Checkboxes -->
+            <div class="space-y-2 pt-1 text-xs font-semibold">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="chkNotch" type="checkbox" checked class="w-4 h-4 accent-emerald-600 rounded" />
+                <span data-i18n="chkNotchLabel">Right-Ear V-Notch applied under anesthesia</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="chkVaccine" type="checkbox" checked class="w-4 h-4 accent-emerald-600 rounded" />
+                <span data-i18n="chkArvLabel">Anti-Rabies Vaccine (ARV) 1ml SC logged (#RV-2026)</span>
+              </label>
+            </div>
+
+            <button id="btnVetRelease" onclick="executeVetRelease()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold py-3.5 px-4 rounded-2xl shadow-lg flex items-center justify-center gap-2 text-xs transition">
+              <i class="fa-solid fa-lock-open"></i>
+              <span>Verify Release, Mint Passport &amp; Unlock Citizen Pts</span>
+            </button>
+          </div>
+
+          <!-- Pending Field Vet Queue -->
+          <div class="app-card rounded-3xl border shadow-sm p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-black uppercase tracking-wider" data-i18n="vetQueueTitle">Field Surgery &amp; Release Queue</h3>
+              <button onclick="generateAwbiReport()" class="text-[11px] font-bold text-emerald-600 hover:underline">
+                <i class="fa-solid fa-file-medical mr-1"></i><span>Schedule-III PDF</span>
+              </button>
+            </div>
+            <div id="vetDogsList" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 4: DIGITAL ANIMAL PASSPORT & EMERGENCY SOS                      -->
+      <!-- =================================================================== -->
+      <section id="view-id" class="tab-view hidden space-y-4">
+        <div class="desktop-grid-2 space-y-4 sm:space-y-0">
+          <!-- Apple Wallet Style Digital Animal Passport -->
+          <div id="passportCard" class="app-card rounded-3xl border-2 border-emerald-600 shadow-lg overflow-hidden">
+            <div class="app-header-bg text-white px-5 py-4 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center text-amber-400 text-lg">
+                  <i class="fa-solid fa-passport"></i>
+                </div>
+                <div>
+                  <div class="text-[9px] mono text-amber-300 font-bold uppercase tracking-wider">ODISHA ULB • DIGITAL ANIMAL ID</div>
+                  <div id="passDogId" class="text-base font-black mono">BMC-BBSR-4701</div>
+                </div>
+              </div>
+              <span id="passStatusBadge" class="bg-emerald-400 text-slate-950 text-[10px] font-black px-2.5 py-1 rounded-full">
+                ARV &amp; V-NOTCHED ✓
+              </span>
+            </div>
+
+            <div class="p-4 space-y-4">
+              <div class="flex items-center gap-3.5">
+                <!-- Crisp QR SVG -->
+                <div class="bg-white p-2 rounded-2xl border border-slate-200 shrink-0">
+                  <svg viewBox="0 0 80 80" class="w-16 h-16">
+                    <rect width="80" height="80" fill="#FFFFFF" />
+                    <rect x="6" y="6" width="22" height="22" fill="none" stroke="#0F172A" stroke-width="4" />
+                    <rect x="12" y="12" width="10" height="10" fill="#0F172A" />
+                    <rect x="52" y="6" width="22" height="22" fill="none" stroke="#0F172A" stroke-width="4" />
+                    <rect x="58" y="12" width="10" height="10" fill="#0F172A" />
+                    <rect x="6" y="52" width="22" height="22" fill="none" stroke="#0F172A" stroke-width="4" />
+                    <rect x="12" y="58" width="10" height="10" fill="#0F172A" />
+                    <rect x="36" y="10" width="8" height="8" fill="#0F5C4C" />
+                    <rect x="36" y="26" width="8" height="16" fill="#0F172A" />
+                    <rect x="10" y="36" width="16" height="8" fill="#0F172A" />
+                    <rect x="50" y="36" width="22" height="8" fill="#0F5C4C" />
+                    <rect x="38" y="52" width="12" height="12" fill="#0F172A" />
+                    <rect x="58" y="56" width="14" height="16" fill="#0F172A" />
+                  </svg>
+                </div>
+
+                <div class="space-y-1 text-xs flex-1">
+                  <div class="font-extrabold" id="passDogDesc">Golden Indie Female • Maharishi College</div>
+                  <div class="text-slate-500" id="passWard">Ward 30 • Saheed Nagar</div>
+                  <div class="mono text-[11px] text-emerald-600 font-bold" id="passMuzzle">Animal ID: #MZ-4701 • Booster: 14 Oct 2027</div>
+                </div>
+              </div>
+
+              <div id="passClinicalBanner" class="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-3 text-xs flex items-start gap-2.5">
+                <i class="fa-solid fa-circle-check text-emerald-600 text-base mt-0.5"></i>
+                <div>
+                  <div id="passClinicalTitle" class="font-extrabold text-emerald-700">Low Zoonotic Rabies Transmission Risk</div>
+                  <p id="passClinicalBody" class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                    Verified Anti-Rabies Vaccination record active. Wash any scratch/bite with soap for 15 mins and consult Capital Hospital ARV Clinic.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lookup & One-Tap Emergency SOS Triggers -->
+          <div class="app-card rounded-3xl border shadow-sm p-4 space-y-3.5">
+            <div>
+              <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1" data-i18n="lookupLabel">Find animal record / visual match</label>
+              <select id="passportDogSelect" onchange="renderPassportCard()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold"></select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <button onclick="dispatchSos('Road Accident Injury')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold py-3.5 px-3 rounded-2xl text-xs flex flex-col items-center gap-1.5 shadow transition">
+                <i class="fa-solid fa-truck-medical text-lg"></i>
+                <span data-i18n="accidentSosBtn">Accident Rescue SOS</span>
+              </button>
+              <button onclick="dispatchSos('Human Dog-Bite ARV Alert')" class="bg-rose-600 hover:bg-rose-500 text-white font-extrabold py-3.5 px-3 rounded-2xl text-xs flex flex-col items-center gap-1.5 shadow transition">
+                <i class="fa-solid fa-hospital-user text-lg"></i>
+                <span data-i18n="biteAlertBtn">Log Bite &amp; Alert ARV</span>
+              </button>
+            </div>
+
+            <!-- Gemini Bite Victim Clinical & WHO PEP Copilot -->
+            <button type="button" id="btnPepCopilot" onclick="runGeminiPepCopilot()" class="w-full bg-slate-900 hover:bg-slate-800 border border-rose-500/40 text-rose-300 font-extrabold py-3 px-3.5 rounded-2xl shadow flex items-center justify-center gap-2 text-xs transition">
+              <i class="fa-solid fa-user-doctor text-rose-400"></i>
+              <span data-i18n="pepBtn">Bite Victim Clinical &amp; WHO PEP Copilot (Gemini AI)</span>
+            </button>
+
+            <div id="pepCopilotResult" class="hidden rounded-2xl border border-rose-500/35 bg-rose-500/10 p-3.5 text-xs space-y-1.5 animate-pop">
+              <div class="flex items-center justify-between">
+                <span class="font-black text-rose-600"><i class="fa-solid fa-kit-medical mr-1"></i>WHO PEP PROTOCOL &amp; HOSPITAL ROUTE</span>
+                <span id="pepCategoryBadge" class="mono text-[10px] font-extrabold bg-rose-600 text-white px-2 py-0.5 rounded-full">CAT II / III</span>
+              </div>
+              <div id="pepGuidanceBody" class="text-[11px] leading-relaxed text-slate-700 whitespace-pre-line"></div>
+            </div>
+
+            <div class="app-subtle rounded-2xl border p-3 text-[11px] text-slate-500" data-i18n="noCollarNote">
+              <b class="text-emerald-600"><i class="fa-solid fa-fingerprint mr-1"></i>Visual similarity is not identity:</b> Photo comparisons can suggest similar records, but cannot confirm an animal's identity or health status.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 5: ONE HEALTH IHIP ANALYTICS & ODISHA ULB LEADERBOARD           -->
+      <!-- =================================================================== -->
+      <section id="view-health" class="tab-view hidden space-y-4">
+        <!-- IHIP Live Sync + Zoonotic Risk Index -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="app-card rounded-2xl border p-3 shadow-sm">
+            <div class="text-[10px] font-extrabold uppercase text-slate-400" data-i18n="zoonoticIdx">Zoonotic Risk Index</div>
+            <div class="text-2xl font-black text-amber-500 mono mt-0.5" id="anRiskVal">0.34</div>
+            <span id="anRiskTag" class="text-[9px] font-extrabold bg-amber-500/15 text-amber-700 px-2 py-0.5 rounded-full">MODERATE</span>
+          </div>
+          <div class="app-card rounded-2xl border p-3 shadow-sm">
+            <div class="text-[10px] font-extrabold uppercase text-slate-400" data-i18n="monthlyBites">Monthly Dog Bites</div>
+            <div class="text-2xl font-black text-rose-500 mono mt-0.5" id="anBiteVal">412</div>
+            <span class="text-[9px] font-bold text-emerald-600" data-i18n="vsLastMo">▼ 9% vs last mo</span>
+          </div>
+          <div class="app-card rounded-2xl border p-3 shadow-sm">
+            <div class="text-[10px] font-extrabold uppercase text-slate-400" data-i18n="arvChain">ARV Cold-Chain</div>
+            <div class="text-2xl font-black mono mt-0.5" id="anStockVal">1,840</div>
+            <span class="text-[9px] font-bold text-sky-600" data-i18n="daysStock">21 days stock</span>
+          </div>
+          <div class="app-card rounded-2xl border p-3 shadow-sm">
+            <div class="text-[10px] font-extrabold uppercase text-slate-400">IHIP / IDSP Feed</div>
+            <div class="text-sm font-black text-emerald-600 mono mt-1.5"><i class="fa-solid fa-tower-broadcast mr-1"></i>LIVE SYNC</div>
+            <span class="text-[9px] text-slate-400">P-Form ARV Desk</span>
+          </div>
+        </div>
+
+        <div class="desktop-grid-2 space-y-4 sm:space-y-0">
+          <!-- Chart.js Bite Cases vs Vaccination Coverage -->
+          <div class="app-card rounded-3xl border shadow-sm p-4">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h3 class="text-xs font-black uppercase tracking-wider" data-i18n="chartTitle">Bite Cases vs Stray ARV Coverage</h3>
+                <p class="text-[10px] text-slate-500" data-i18n="chartSub">One Health correlation across Odisha ULBs</p>
+              </div>
+              <span class="mono text-[10px] font-bold bg-sky-500/15 text-sky-600 px-2 py-0.5 rounded-full">6-Mo Trend</span>
+            </div>
+            <div class="h-52">
+              <canvas id="oneHealthChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Odisha ULB Swachh-Style Leaderboard -->
+          <div class="app-card rounded-3xl border shadow-sm p-4">
+            <h3 class="text-xs font-black uppercase tracking-wider mb-1" data-i18n="rankTitle">Odisha ULB ABC Coverage Ranking</h3>
+            <p class="text-[10px] text-slate-500 mb-2.5" data-i18n="rankSub">Inter-city immunization progress toward Rabies-Free 2030</p>
+            <div id="ulbRankList" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <!-- Seasonal Monsoon & Rath Yatra Forecast Cards -->
+        <div class="app-card rounded-3xl border shadow-sm p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs font-black uppercase tracking-wider flex items-center gap-1.5">
+              <i class="fa-solid fa-cloud-sun-rain text-amber-500"></i>
+              <span data-i18n="seasonalTitle">Seasonal &amp; Festival Zoonotic Early Warning</span>
+            </h3>
+            <button type="button" id="btnHealthAiBrief" onclick="runGeminiDispatchAdvisor('health')" class="bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-xl flex items-center gap-1 transition">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              <span data-i18n="aiBriefBtn">AI One Health Brief</span>
+            </button>
+          </div>
+          <div id="aiDispatchOutputHealth" class="hidden app-subtle rounded-2xl border border-emerald-500/30 p-3 text-[11px] leading-relaxed"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div class="bg-rose-500/10 border border-rose-500/30 rounded-2xl p-3">
+              <div class="font-extrabold text-rose-600" data-i18n="rathTitle">Rath Yatra, Puri • Ring-Vaccination Alert</div>
+              <p class="text-[11px] text-slate-600 mt-1" data-i18n="rathBody">10L+ pilgrims &amp; Badadanda food-waste surge draws +35% stray congregation. Pre-position 4 extra vet vans 3 weeks prior.</p>
+            </div>
+            <div class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3">
+              <div class="font-extrabold text-amber-700" data-i18n="monsoonTitle">Monsoon Waterlogging • Leptospirosis Watch</div>
+              <p class="text-[11px] text-slate-600 mt-1" data-i18n="monsoonBody">Low-lying Cuttack &amp; Bhubaneswar wards linked with Public Health fever surveillance &amp; WhatsApp/1962 IVR intake.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SLEEK GLASSMORPHIC 5-TAB BOTTOM NAVIGATION BAR                        -->
+    <!-- ===================================================================== -->
+    <nav class="bottom-nav-glass px-2 py-2 flex items-center justify-around z-30 shrink-0">
+      <button onclick="switchTab('spot')" id="nav-spot" class="bottom-tab flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl text-emerald-600 bg-emerald-500/15 transition">
+        <i class="fa-solid fa-camera text-base"></i>
+        <span class="text-[10px] font-extrabold mt-0.5" data-en="Spot" data-od="ଚିହ୍ନଟ">Spot</span>
+      </button>
+
+      <button onclick="switchTab('map')" id="nav-map" class="bottom-tab relative flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl text-slate-400 hover:text-emerald-600 transition">
+        <i class="fa-solid fa-map-location-dot text-base"></i>
+        <span class="text-[10px] font-bold mt-0.5" data-en="Map" data-od="ମାନଚିତ୍ର">Map</span>
+        <span id="navSosDot" class="absolute top-0.5 right-1.5 w-2 h-2 rounded-full bg-rose-500"></span>
+      </button>
+
+      <button onclick="switchTab('vet')" id="nav-vet" class="bottom-tab relative flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl text-slate-400 hover:text-emerald-600 transition">
+        <i class="fa-solid fa-stethoscope text-base"></i>
+        <span class="text-[10px] font-bold mt-0.5" data-en="Vet" data-od="ଡାକ୍ତର">Vet</span>
+        <span id="navVetBadge" class="absolute -top-0.5 right-0.5 bg-amber-500 text-slate-950 text-[9px] font-black px-1 rounded-full">2</span>
+      </button>
+
+      <button onclick="switchTab('id')" id="nav-id" class="bottom-tab flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl text-slate-400 hover:text-emerald-600 transition">
+        <i class="fa-solid fa-id-card-clip text-base"></i>
+        <span class="text-[10px] font-bold mt-0.5" data-en="ID / SOS" data-od="ଜରୁରୀ ID">ID / SOS</span>
+      </button>
+
+      <button onclick="switchTab('health')" id="nav-health" class="bottom-tab flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl text-slate-400 hover:text-emerald-600 transition">
+        <i class="fa-solid fa-chart-line text-base"></i>
+        <span class="text-[10px] font-bold mt-0.5" data-en="Health" data-od="ସ୍ୱାସ୍ଥ୍ୟ">Health</span>
+      </button>
+    </nav>
+
+    <!-- REWARD VOUCHER QR MODAL -->
+    <div id="voucherModal" class="hidden absolute inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-5" onclick="if(event.target===this)closeVoucherModal()">
+      <div class="app-card rounded-3xl border-2 border-amber-400 p-5 w-full max-w-xs text-center space-y-3 shadow-2xl animate-pop">
+        <div class="w-12 h-12 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center text-xl mx-auto shadow">
+          <i class="fa-solid fa-ticket"></i>
+        </div>
+        <div>
+          <span class="mono text-[10px] font-extrabold text-emerald-600 uppercase" data-i18n="rewardUnlocked">REWARD UNLOCKED</span>
+          <h3 id="voucherTitle" class="text-base font-black mt-0.5">Ama Bus 50% Transit Pass</h3>
+        </div>
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 inline-block">
+          <svg viewBox="0 0 80 80" class="w-24 h-24">
+            <rect width="80" height="80" fill="#FFFFFF" />
+            <rect x="6" y="6" width="22" height="22" fill="none" stroke="#0F172A" stroke-width="4" />
+            <rect x="12" y="12" width="10" height="10" fill="#0F172A" />
+            <rect x="52" y="6" width="22" height="22" fill="none" stroke="#0F172A" stroke-width="4" />
+            <rect x="58" y="12" width="10" height="10" fill="#0F172A" />
+            <rect x="6" y="52" width="22" height="22" fill="none" stroke="#0F172A" stroke-width="4" />
+            <rect x="12" y="58" width="10" height="10" fill="#0F172A" />
+            <rect x="36" y="12" width="8" height="24" fill="#0F5C4C" />
+            <rect x="14" y="38" width="52" height="8" fill="#0F172A" />
+            <rect x="36" y="52" width="14" height="18" fill="#D97706" />
+          </svg>
+        </div>
+        <div id="voucherCode" class="mono text-xs font-extrabold bg-slate-100 text-slate-900 py-1.5 px-3 rounded-xl">
+          CODE: OD-BMC-84920
+        </div>
+        <button onclick="closeVoucherModal()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold py-2.5 rounded-xl text-xs" data-i18n="doneBtn">
+          Done
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- REACTIVE JAVASCRIPT APPLICATION ENGINE                                  -->
+  <!-- ======================================================================= -->
+  <script>
+    const ulbProfiles = {
+      bmc: {
+        name: 'Bhubaneswar (BMC)',
+        short: 'BMC',
+        hospital: 'Capital Hospital ARV Clinic (Unit-6) & BMC Dispensary Saheed Nagar',
+        bites: 412,
+        arv: '1,840',
+        coverage: 68.4,
+        risk: '0.34',
+        riskTag: 'MODERATE',
+        river: 'KUAKHAI RIVER',
+        highway: 'NH-16 CORRIDOR',
+        wards: {
+          patia: { key: 'patia', name: 'Ward 1 • Patia / KIIT Square', gps: '20.3533° N, 85.8266° E', x: 285, y: 78, unverified: 6, sterilized: 64, risk: 'High', status: 'priority' },
+          saheed: { key: 'saheed', name: 'Ward 30 • Saheed Nagar', gps: '20.2906° N, 85.8436° E', x: 410, y: 180, unverified: 5, sterilized: 67, risk: 'Moderate', status: 'priority' },
+          jaydev: { key: 'jaydev', name: 'Ward 26 • Jaydev Vihar', gps: '20.3012° N, 85.8189° E', x: 275, y: 175, unverified: 2, sterilized: 74, risk: 'Low', status: 'safe' },
+          oldtown: { key: 'oldtown', name: 'Ward 59 • Old Town (Lingaraj)', gps: '20.2382° N, 85.8338° E', x: 315, y: 295, unverified: 1, sterilized: 76, risk: 'Low', status: 'safe' },
+          khandagiri: { key: 'khandagiri', name: 'Ward 49 • Khandagiri Square', gps: '20.2569° N, 85.7792° E', x: 125, y: 275, unverified: 3, sterilized: 61, risk: 'High', status: 'sos' }
+        }
+      },
+      cmc: {
+        name: 'Cuttack (CMC)',
+        short: 'CMC',
+        hospital: 'SCB Medical College & Hospital ARV Center, Mangalabag',
+        bites: 358,
+        arv: '1,420',
+        coverage: 63.1,
+        risk: '0.46',
+        riskTag: 'ELEVATED',
+        river: 'MAHANADI RIVER',
+        highway: 'RING ROAD CMC',
+        wards: {
+          buxi: { key: 'buxi', name: 'Ward 18 • Buxi Bazaar', gps: '20.4625° N, 85.8830° E', x: 285, y: 78, unverified: 6, sterilized: 61, risk: 'High', status: 'priority' },
+          cda: { key: 'cda', name: 'Ward 8 • CDA Sector-6', gps: '20.4810° N, 85.8290° E', x: 410, y: 180, unverified: 5, sterilized: 65, risk: 'Moderate', status: 'priority' },
+          badambadi: { key: 'badambadi', name: 'Ward 34 • Badambadi Bus Stand', gps: '20.4530° N, 85.8750° E', x: 125, y: 275, unverified: 4, sterilized: 59, risk: 'High', status: 'sos' },
+          college: { key: 'college', name: 'Ward 24 • College Square', gps: '20.4650° N, 85.8940° E', x: 315, y: 295, unverified: 2, sterilized: 71, risk: 'Low', status: 'safe' }
+        }
+      },
+      puri: {
+        name: 'Puri Municipality',
+        short: 'Puri',
+        hospital: 'District Headquarters Hospital (DHH) Puri ARV Wing',
+        bites: 296,
+        arv: '980',
+        coverage: 58.7,
+        risk: '0.54',
+        riskTag: 'HIGH (RATH YATRA)',
+        river: 'BAY OF BENGAL',
+        highway: 'BADADANDA CORRIDOR',
+        wards: {
+          grandroad: { key: 'grandroad', name: 'Ward 11 • Badadanda (Grand Rd)', gps: '19.8077° N, 85.8254° E', x: 285, y: 78, unverified: 7, sterilized: 56, risk: 'High', status: 'priority' },
+          swargadwar: { key: 'swargadwar', name: 'Ward 14 • Swargadwar Beach', gps: '19.7950° N, 85.8180° E', x: 410, y: 180, unverified: 5, sterilized: 60, risk: 'High', status: 'sos' },
+          station: { key: 'station', name: 'Ward 22 • Puri Railway Station', gps: '19.8140° N, 85.8390° E', x: 275, y: 175, unverified: 2, sterilized: 66, risk: 'Low', status: 'safe' }
+        }
+      },
+      rourkela: {
+        name: 'Rourkela (RMC)',
+        short: 'RMC',
+        hospital: 'Rourkela Government Hospital (RGH) & Ispat General Hospital ARV Unit',
+        bites: 244,
+        arv: '1,105',
+        coverage: 66.2,
+        risk: '0.31',
+        riskTag: 'MODERATE',
+        river: 'BRAHMANI RIVER',
+        highway: 'RING ROAD RMC',
+        wards: {
+          civil: { key: 'civil', name: 'Ward 12 • Civil Township', gps: '22.2270° N, 84.8536° E', x: 285, y: 78, unverified: 5, sterilized: 65, risk: 'Moderate', status: 'priority' },
+          uditnagar: { key: 'uditnagar', name: 'Ward 19 • Uditnagar Market', gps: '22.2480° N, 84.8640° E', x: 410, y: 180, unverified: 3, sterilized: 68, risk: 'Low', status: 'safe' },
+          koelnagar: { key: 'koelnagar', name: 'Ward 28 • Koelnagar', gps: '22.2560° N, 84.8920° E', x: 315, y: 295, unverified: 1, sterilized: 73, risk: 'Low', status: 'safe' }
+        }
+      },
+      berhampur: {
+        name: 'Berhampur (BeMC)',
+        short: 'BeMC',
+        hospital: 'MKCG Medical College & Hospital Anti-Rabies Clinic',
+        bites: 231,
+        arv: '874',
+        coverage: 61.5,
+        risk: '0.39',
+        riskTag: 'MODERATE',
+        river: 'RUSHIKULYA BASIN',
+        highway: 'NH-16 CORRIDOR',
+        wards: {
+          gandhinagar: { key: 'gandhinagar', name: 'Ward 15 • Gandhi Nagar', gps: '19.3149° N, 84.7941° E', x: 285, y: 78, unverified: 5, sterilized: 60, risk: 'High', status: 'priority' },
+          mkcg: { key: 'mkcg', name: 'Ward 27 • MKCG Medical Square', gps: '19.3110° N, 84.8120° E', x: 410, y: 180, unverified: 3, sterilized: 64, risk: 'Moderate', status: 'safe' }
+        }
+      },
+      sambalpur: {
+        name: 'Sambalpur (SMC)',
+        short: 'SMC',
+        hospital: 'VIMSAR Burla & District HQ Hospital Sambalpur ARV Desk',
+        bites: 189,
+        arv: '760',
+        coverage: 64.8,
+        risk: '0.29',
+        riskTag: 'LOW-MOD',
+        river: 'MAHANADI HIRAKUD',
+        highway: 'NH-53 CORRIDOR',
+        wards: {
+          ainthapali: { key: 'ainthapali', name: 'Ward 9 • Ainthapali Chowk', gps: '21.4860° N, 83.9910° E', x: 285, y: 78, unverified: 5, sterilized: 63, risk: 'Moderate', status: 'priority' },
+          burla: { key: 'burla', name: 'Ward 32 • Burla Medical Rd', gps: '21.5010° N, 83.8750° E', x: 315, y: 295, unverified: 2, sterilized: 70, risk: 'Low', status: 'safe' }
+        }
+      }
+    };
+
+    // =========================================================================
+    // FULL ENGLISH <-> ODIA BILINGUAL DICTIONARY (i18n)
+    // =========================================================================
+    const i18n = {
+      en: {
+        mobileApp: 'Mobile App',
+        desktopCommand: 'Desktop Command',
+        userTitle: 'Prani Mitra',
+        certifiedTitle: 'Certified Prani Mitra ✓',
+        karmaPts: 'Karma Pts',
+        nextRank: 'Next Rank: BMC Certified Prani Mitra',
+        activeRank: 'Official ABC-2023 Feeder Rank Active',
+        scanBtn: 'Scan',
+        liveCam: 'Live Cam',
+        stopCam: 'Stop Cam',
+        presetBrown: 'Brown Indie',
+        presetUnverified: 'Unverified',
+        presetBlack: 'Black-Tan',
+        presetNotched: 'V-Notch ✓',
+        presetInjured: 'Injured Pup',
+        presetSos: 'Accident SOS',
+        uploadBtn: 'Upload',
+        wardLabel: 'Ward / Locality (ସ୍ଥାନ)',
+        noteLabel: 'Coat & Landmark Note',
+        triageHeader: '3-Sec Zoonotic & Injury Triage (ଲକ୍ଷଣ)',
+        tapCond: 'Tap condition',
+        symNormal: 'Normal',
+        symInjury: 'Injury',
+        symDrooling: 'Drooling',
+        symMange: 'Mange',
+        symAggro: 'Aggro',
+        aiVetBtn: 'AI Vet Triage & Zoonotic Risk Assessment (Gemini Vision)',
+        submitBtn: 'Submit Geo-Tagged Report • +10 Tentative Pts',
+        alreadyVerifiedBtn: 'Already Sterilized & Vaccinated',
+        rewardsTitle: 'Zero-Burden Rewards Store',
+        rewardsSub: 'Redeem verified Karma points for Odisha civic perks',
+        ptsUnit: 'pts',
+        rewBusTitle: 'Ama Bus 50% Pass',
+        rewBusSub: 'Bhubaneswar & Cuttack routes',
+        rewBusBtn: 'Redeem • 100 pts',
+        rewCycleTitle: 'Mo Cycle 5 Free Rides',
+        rewCycleSub: 'All docking stations',
+        rewCycleBtn: 'Redeem • 80 pts',
+        rewCafeTitle: 'Campus Cafe ₹150',
+        rewCafeSub: 'KIIT / Saheed Nagar cafes',
+        rewCafeBtn: 'Redeem • 150 pts',
+        rewIdTitle: 'Prani Mitra Feeder ID',
+        rewIdSub: 'Official ULB legal protection',
+        rewIdBtn: 'Unlock • 200 pts',
+        escrowTitle: 'Live Spotter Escrow Feed',
+        escrowSub: 'Vet Verify Unlocks +50',
+        herdImmunity: 'Herd Immunity',
+        goal70: 'Goal ≥70%',
+        clustersTitle: '5+ Dog Clusters',
+        autoBatch: 'Auto-Batch',
+        unverifiedPins: 'unverified pins',
+        fuelSave: 'Cuts van fuel waste ~40%',
+        gisSubtitle: 'Tap any ward cluster node to route catching van',
+        safeLegend: 'Safe',
+        dispatchVerify: 'Dispatch & Verify',
+        aiAdvisorTitle: 'AI Outbreak & Van Dispatch Advisor',
+        generatePlanBtn: 'Generate Plan',
+        dispatchQueue: 'Mobile Vet Van Dispatch Queue',
+        clusterBatch: '500m Cluster Batch',
+        sosFeedTitle: 'Live Zoonotic & Accident SOS Feed',
+        radarTitle: '200m Release Geo-Fence Radar',
+        targetDogId: 'Target Dog ID',
+        postOpLabel: 'Post-Op Recovery',
+        healedStatus: 'Day 4/4 Healed ✓',
+        mobileVanLabel: 'Mobile Van',
+        vanDistLabel: 'Van Distance from Capture Spot:',
+        chkNotchLabel: 'Right-Ear V-Notch applied under anesthesia',
+        chkArvLabel: 'Anti-Rabies Vaccine (ARV) 1ml SC logged (#RV-2026)',
+        vetReleaseBtn: 'Verify Release, Mint Passport & Unlock Citizen Pts',
+        vetQueueTitle: 'Field Surgery & Release Queue',
+        lookupLabel: 'Find animal record / visual match',
+        accidentSosBtn: 'Accident Rescue SOS',
+        biteAlertBtn: 'Log Bite & Alert ARV',
+        pepBtn: 'Bite Victim Clinical & WHO PEP Copilot (Gemini AI)',
+        noCollarNote: 'Visual similarity is not identity: Photo comparisons can suggest similar records, but cannot confirm an animal identity or health status.',
+        zoonoticIdx: 'Zoonotic Risk Index',
+        monthlyBites: 'Monthly Dog Bites',
+        vsLastMo: '▼ 9% vs last mo',
+        arvChain: 'ARV Cold-Chain',
+        daysStock: '21 days stock',
+        chartTitle: 'Bite Cases vs Stray ARV Coverage',
+        chartSub: 'One Health correlation across Odisha ULBs',
+        rankTitle: 'Odisha ULB ABC Coverage Ranking',
+        rankSub: 'Inter-city immunization progress toward Rabies-Free 2030',
+        seasonalTitle: 'Seasonal & Festival Zoonotic Early Warning',
+        aiBriefBtn: 'AI One Health Brief',
+        rathTitle: 'Rath Yatra, Puri • Ring-Vaccination Alert',
+        rathBody: '10L+ pilgrims & Badadanda food-waste surge draws +35% stray congregation. Pre-position 4 extra vet vans 3 weeks prior.',
+        monsoonTitle: 'Monsoon Waterlogging • Leptospirosis Watch',
+        monsoonBody: 'Low-lying Cuttack & Bhubaneswar wards linked with Public Health fever surveillance & WhatsApp/1962 IVR intake.',
+        rewardUnlocked: 'REWARD UNLOCKED',
+        doneBtn: 'Done',
+        verifyBtn: 'Verify',
+        doneCheck: 'Done ✓',
+        releaseBtn: 'Release'
+      },
+      od: {
+        mobileApp: 'ମୋବାଇଲ୍ ଆପ୍',
+        desktopCommand: 'ଡେସ୍କଟପ୍ କମାଣ୍ଡ',
+        userTitle: 'ପ୍ରାଣୀ ମିତ୍ର',
+        certifiedTitle: 'ପ୍ରମାଣିତ ପ୍ରାଣୀ ମିତ୍ର ✓',
+        karmaPts: 'କର୍ମ ପଏଣ୍ଟ',
+        nextRank: 'ପରବର୍ତ୍ତୀ ସ୍ତର: BMC ପ୍ରମାଣିତ ପ୍ରାଣୀ ମିତ୍ର',
+        activeRank: 'ସରକାରୀ ABC-2023 ଫିଡର ମାନ୍ୟତା ସକ୍ରିୟ',
+        scanBtn: 'ସ୍କାନ୍',
+        liveCam: 'ଲାଇଭ୍ କ୍ୟାମ୍',
+        stopCam: 'କ୍ୟାମ୍ ବନ୍ଦ',
+        presetBrown: 'ମାଟିଆ ଦେଶୀ',
+        presetUnverified: 'ଅଯାଞ୍ଚିତ',
+        presetBlack: 'କଳା-ମାଟିଆ',
+        presetNotched: 'V-ନଚ୍ ✓',
+        presetInjured: 'ଆହତ ଛୁଆ',
+        presetSos: 'ଦୁର୍ଘଟଣା SOS',
+        uploadBtn: 'ଅପଲୋଡ୍',
+        wardLabel: 'ୱାର୍ଡ / ସ୍ଥାନ (Locality)',
+        noteLabel: 'ରଙ୍ଗ ଓ ଚିହ୍ନଟ ସୂଚନା',
+        triageHeader: '୩-ସେକେଣ୍ଡ ରୋଗ ଓ ଆଘାତ ଯାଞ୍ଚ (ଲକ୍ଷଣ)',
+        tapCond: 'ଅବସ୍ଥା ବାଛନ୍ତୁ',
+        symNormal: 'ସାଧାରଣ',
+        symInjury: 'ଆହତ',
+        symDrooling: 'ଲାଳ ଗଡ଼ିବା',
+        symMange: 'ଚର୍ମ ରୋଗ',
+        symAggro: 'ଆକ୍ରମଣାତ୍ମକ',
+        aiVetBtn: 'AI ପଶୁ ଚିକିତ୍ସା ଓ ସଂକ୍ରମଣ ବିପଦ ଯାଞ୍ଚ (Gemini Vision)',
+        submitBtn: 'ଜିଓ-ଟ୍ୟାଗ୍ ରିପୋର୍ଟ ପଠାନ୍ତୁ • +10 ସମ୍ଭାବ୍ୟ ପଏଣ୍ଟ',
+        alreadyVerifiedBtn: 'ପୂର୍ବରୁ ବନ୍ଧ୍ୟାକରଣ ଓ ଟୀକାକରଣ ହୋଇଛି',
+        rewardsTitle: 'ନାଗରିକ ପୁରସ୍କାର ଷ୍ଟୋର୍',
+        rewardsSub: 'ଓଡ଼ିଶା ନାଗରିକ ସୁବିଧା ପାଇଁ କର୍ମ ପଏଣ୍ଟ ବ୍ୟବହାର କରନ୍ତୁ',
+        ptsUnit: 'ପଏଣ୍ଟ',
+        rewBusTitle: 'ଆମ ବସ୍ ୫୦% ପାସ୍',
+        rewBusSub: 'ଭୁବନେଶ୍ୱର ଓ କଟକ ରୁଟ୍',
+        rewBusBtn: 'ନିଅନ୍ତୁ • 100 ପଏଣ୍ଟ',
+        rewCycleTitle: 'ମୋ ସାଇକେଲ୍ ୫ ମାଗଣା ଯାତ୍ରା',
+        rewCycleSub: 'ସମସ୍ତ ଡକିଂ ଷ୍ଟେସନ୍',
+        rewCycleBtn: 'ନିଅନ୍ତୁ • 80 ପଏଣ୍ଟ',
+        rewCafeTitle: 'କ୍ୟାମ୍ପସ୍ କାଫେ ₹୧୫୦',
+        rewCafeSub: 'KIIT / ସହିଦ ନଗର କାଫେ',
+        rewCafeBtn: 'ନିଅନ୍ତୁ • 150 ପଏଣ୍ଟ',
+        rewIdTitle: 'ପ୍ରାଣୀ ମିତ୍ର ଫିଡର ID',
+        rewIdSub: 'ସରକାରୀ ULB ଆଇନଗତ ସୁରକ୍ଷା',
+        rewIdBtn: 'ଖୋଲନ୍ତୁ • 200 ପଏଣ୍ଟ',
+        escrowTitle: 'ଲାଇଭ୍ ସ୍ପଟର୍ ଏସ୍କ୍ରୋ ତାଲିକା',
+        escrowSub: 'ଡାକ୍ତର ଯାଞ୍ଚ ପରେ +50 ମିଳିବ',
+        herdImmunity: 'ସାମୂହିକ ପ୍ରତିରୋଧକ ଶକ୍ତି',
+        goal70: 'ଲକ୍ଷ୍ୟ ≥୭୦%',
+        clustersTitle: '୫+ କୁକୁର କ୍ଲଷ୍ଟର',
+        autoBatch: 'ଅଟୋ-ବ୍ୟାଚ୍',
+        unverifiedPins: 'ଅଯାଞ୍ଚିତ ପିନ୍',
+        fuelSave: 'ଭ୍ୟାନ୍ ଇନ୍ଧନ ଖର୍ଚ୍ଚ ~୪୦% କମାଏ',
+        gisSubtitle: 'ଭ୍ୟାନ୍ ପଠାଇବା ପାଇଁ ଯେକୌଣସି ୱାର୍ଡ କ୍ଲଷ୍ଟର ବାଛନ୍ତୁ',
+        safeLegend: 'ସୁରକ୍ଷିତ',
+        dispatchVerify: 'ପଠାନ୍ତୁ ଓ ଯାଞ୍ଚ କରନ୍ତୁ',
+        aiAdvisorTitle: 'AI ସଂକ୍ରମଣ ଓ ଭ୍ୟାନ୍ ପ୍ରେରଣ ପରାମର୍ଶଦାତା',
+        generatePlanBtn: 'ଯୋଜନା ତିଆରି କରନ୍ତୁ',
+        dispatchQueue: 'ମୋବାଇଲ୍ ଭେଟ୍ ଭ୍ୟାନ୍ ପ୍ରେରଣ ତାଲିକା',
+        clusterBatch: '୫୦୦ ମିଟର କ୍ଲଷ୍ଟର ବ୍ୟାଚ୍',
+        sosFeedTitle: 'ଲାଇଭ୍ ସଂକ୍ରମଣ ଓ ଦୁର୍ଘଟଣା SOS ସୂଚନା',
+        radarTitle: '୨୦୦ ମିଟର ମୁକ୍ତି ଜିଓ-ଫେନ୍ସ ରାଡାର୍',
+        targetDogId: 'ଲକ୍ଷ୍ୟ କୁକୁର ID',
+        postOpLabel: 'ଅସ୍ତ୍ରୋପଚାର ପରବର୍ତ୍ତୀ ସୁସ୍ଥତା',
+        healedStatus: 'ଦିନ ୪/୪ ସୁସ୍ଥ ✓',
+        mobileVanLabel: 'ମୋବାଇଲ୍ ଭ୍ୟାନ୍',
+        vanDistLabel: 'ଧରାଯାଇଥିବା ସ୍ଥାନରୁ ଭ୍ୟାନ୍ ଦୂରତା:',
+        chkNotchLabel: 'ନିଶ୍ଚେତକ ଦେଇ ଡାହାଣ କାନରେ V-ନଚ୍ ଚିହ୍ନ ଦିଆଯାଇଛି',
+        chkArvLabel: 'ଜଳାତଙ୍କ ପ୍ରତିଷେଧକ ଟୀକା (ARV) 1ml ଦିଆଯାଇଛି (#RV-2026)',
+        vetReleaseBtn: 'ମୁକ୍ତି ଯାଞ୍ଚ କରନ୍ତୁ, ପାସପୋର୍ଟ ତିଆରି ଓ ପଏଣ୍ଟ ଦିଅନ୍ତୁ',
+        vetQueueTitle: 'ଅସ୍ତ୍ରୋପଚାର ଓ ମୁକ୍ତି ତାଲିକା',
+        lookupLabel: 'ପଶୁ ରେକର୍ଡ / ଫଟୋ ସାମ୍ୟ ଖୋଜନ୍ତୁ',
+        accidentSosBtn: 'ଦୁର୍ଘଟଣା ଉଦ୍ଧାର SOS',
+        biteAlertBtn: 'କାମୁଡ଼ା ରିପୋର୍ଟ ଓ ARV ସୂଚନା',
+        pepBtn: 'କାମୁଡ଼ା ଚିକିତ୍ସା ଓ WHO PEP ସହାୟକ (Gemini AI)',
+        noCollarNote: 'ଫଟୋ ସାମ୍ୟ ପଶୁର ପରିଚୟ କିମ୍ବା ସ୍ୱାସ୍ଥ୍ୟ ସ୍ଥିତି ପ୍ରମାଣ କରେନାହିଁ; ଏହା କେବଳ ସମ୍ଭାବ୍ୟ ରେକର୍ଡ ସୂଚାଏ।',
+        zoonoticIdx: 'ସଂକ୍ରମଣ ବିପଦ ସୂଚକାଙ୍କ',
+        monthlyBites: 'ମାସିକ କୁକୁର କାମୁଡ଼ା',
+        vsLastMo: '▼ ଗତ ମାସ ତୁଳନାରେ ୯% କମ୍',
+        arvChain: 'ARV ଶୀତଳ ଭଣ୍ଡାର',
+        daysStock: '୨୧ ଦିନର ଷ୍ଟକ୍',
+        chartTitle: 'କାମୁଡ଼ା ମାମଲା ବନାମ ARV ଟୀକାକରଣ ହାର',
+        chartSub: 'ଓଡ଼ିଶା ULB ଗୁଡ଼ିକରେ ୱାନ୍ ହେଲ୍ଥ ତଥ୍ୟ',
+        rankTitle: 'ଓଡ଼ିଶା ULB ABC ଟୀକାକରଣ ମାନ୍ୟତା',
+        rankSub: 'ଜଳାତଙ୍କ-ମୁକ୍ତ ୨୦୩୦ ଅଭିମୁଖେ ସହରୱାରୀ ପ୍ରଗତି',
+        seasonalTitle: 'ଋତୁକାଳୀନ ଓ ପର୍ବପର୍ବାଣି ସଂକ୍ରମଣ ସତର୍କତା',
+        aiBriefBtn: 'AI ୱାନ୍ ହେଲ୍ଥ ରିପୋର୍ଟ',
+        rathTitle: 'ରଥଯାତ୍ରା, ପୁରୀ • ରିଙ୍ଗ-ଟୀକାକରଣ ସତର୍କତା',
+        rathBody: '୧୦ ଲକ୍ଷରୁ ଅଧିକ ଭକ୍ତ ଓ ବଡ଼ଦାଣ୍ଡରେ ଖାଦ୍ୟ ବର୍ଜ୍ୟବସ୍ତୁ ଯୋଗୁଁ +୩୫% କୁକୁର ଏକତ୍ରିତ ହୁଅନ୍ତି। ୩ ସପ୍ତାହ ପୂର୍ବରୁ ୪ଟି ଅତିରିକ୍ତ ଭେଟ୍ ଭ୍ୟାନ୍ ମୁତୟନ କରନ୍ତୁ।',
+        monsoonTitle: 'ବର୍ଷା ଜଳବନ୍ଦୀ • ଲେପ୍ଟୋସ୍ପାଇରୋସିସ୍ ସତର୍କତା',
+        monsoonBody: 'କଟକ ଓ ଭୁବନେଶ୍ୱରର ତଳିଆ ୱାର୍ଡଗୁଡ଼ିକ ଜନସ୍ୱାସ୍ଥ୍ୟ ଜ୍ୱର ସର୍ଭେ ଓ WhatsApp/1962 IVR ସହିତ ସଂଯୁକ୍ତ।',
+        rewardUnlocked: 'ପୁରସ୍କାର ମିଳିଗଲା',
+        doneBtn: 'ଠିକ୍ ଅଛି',
+        verifyBtn: 'ଯାଞ୍ଚ କରନ୍ତୁ',
+        doneCheck: 'ସମ୍ପୂର୍ଣ୍ଣ ✓',
+        releaseBtn: 'ମୁକ୍ତ କରନ୍ତୁ'
+      }
+    };
+
+    function t(key) {
+      return (i18n[state.lang] && i18n[state.lang][key]) || i18n.en[key] || key;
+    }
+
+    function applyLanguage() {
+      const isOd = state.lang === 'od';
+      document.documentElement.lang = isOd ? 'or' : 'en';
+      document.getElementById('langLabel').textContent = isOd ? 'English' : 'ଓଡ଼ିଆ';
+
+      // Translate all static elements marked with data-i18n
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (key && i18n[state.lang][key]) {
+          el.textContent = i18n[state.lang][key];
+        }
+      });
+
+      // Bottom Navigation Tabs
+      document.querySelectorAll('.bottom-tab span').forEach(sp => {
+        if (sp.dataset.od && sp.dataset.en) {
+          sp.textContent = isOd ? sp.dataset.od : sp.dataset.en;
+        }
+      });
+
+      // Top Header & XP Bar
+      const userTitleEl = document.getElementById('appUserTitle');
+      if (userTitleEl) {
+        userTitleEl.textContent = (state.isPraniMitra || state.verifiedPoints >= 300) ? t('certifiedTitle') : t('userTitle');
+      }
+      const xpBannerEl = document.getElementById('xpBannerText');
+      if (xpBannerEl) {
+        xpBannerEl.textContent = (state.isPraniMitra || state.verifiedPoints >= 300) ? t('activeRank') : t('nextRank');
+      }
+
+      // Camera & Live Cam Button
+      const camTitleEl = document.getElementById('aiCamTitle');
+      if (camTitleEl) {
+        camTitleEl.textContent = isOd
+          ? 'ଅନ୍-ଡିଭାଇସ୍ ପ୍ରଜାତି ପରାମର୍ଶ'
+          : (cocoModel ? 'On-device species suggestion ready' : 'On-device species suggestions unavailable');
+      }
+
+      const webcamLbl = document.getElementById('webcamLabel');
+      if (webcamLbl) webcamLbl.textContent = camStream ? t('stopCam') : t('liveCam');
+
+      // Update dynamic AI scan banner & radar text in active language
+      updateAiScanBanner(lastVisionResult);
+      const slider = document.getElementById('radarSlider');
+      if (slider) updateRadarDistance(slider.value);
+    }
+
+    function createInitialState() {
+      const initialWards = JSON.parse(JSON.stringify(ulbProfiles.bmc.wards));
+      return {
+        activeTab: 'spot',
+        viewportMode: 'mobile',
+        theme: 'kalinga',
+        lang: 'en',
+        activeUlb: 'bmc',
+        verifiedPoints: 240,
+        pendingPoints: 20,
+        isPraniMitra: false,
+        herdImmunity: 68.4,
+        selectedSymptom: 'Normal',
+        selectedWardKey: 'patia',
+        wards: initialWards,
+        dogs: [
+          {
+            id: 'BMC-BBSR-4701',
+            muzzle: '#MZ-4701',
+            wardKey: 'saheed',
+            wardName: 'Ward 30 • Saheed Nagar',
+            gps: '20.2906° N, 85.8436° E',
+            desc: 'Golden Indie Female • Maharishi College',
+            verified: true,
+            booster: '14 Oct 2027',
+            symptom: 'Normal'
+          },
+          {
+            id: 'BMC-BBSR-4719',
+            muzzle: '#MZ-8841',
+            wardKey: 'patia',
+            wardName: 'Ward 1 • Patia / KIIT Square',
+            gps: '20.3533° N, 85.8266° E',
+            desc: 'Brown Indie Male • Near Market',
+            verified: false,
+            booster: 'Pending ABC Drive',
+            symptom: 'Normal'
+          },
+          {
+            id: 'BMC-BBSR-4722',
+            muzzle: '#MZ-9104',
+            wardKey: 'khandagiri',
+            wardName: 'Ward 49 • Khandagiri Square',
+            gps: '20.2569° N, 85.7792° E',
+            desc: 'Spotted Stray • NH-16 Overbridge',
+            verified: false,
+            booster: 'Urgent Rescue Triage',
+            symptom: 'Accident SOS'
+          }
+        ],
+        sosList: [
+          {
+            id: 'SOS-101',
+            type: 'Accident Rescue SOS',
+            ward: 'Ward 49 • Khandagiri Square',
+            time: '12m ago',
+            note: 'Front leg injury near NH-16 service road. Rescue van alerted.'
+          },
+          {
+            id: 'SOS-102',
+            type: 'Drooling (Rabies Alert)',
+            ward: 'Ward 1 • Patia / KIIT Square',
+            time: '28m ago',
+            note: 'Syndromic alert flagged by Prani Mitra; 1km citizen alert issued.'
+          }
+        ],
+        spotLogs: [
+          {
+            dogId: 'BMC-BBSR-4719',
+            ward: 'Ward 1 • Patia / KIIT Square',
+            status: 'Pending Vet Visit',
+            pts: '+10 (+50 escrow)',
+            verified: false
+          },
+          {
+            dogId: 'BMC-BBSR-4701',
+            ward: 'Ward 30 • Saheed Nagar',
+            status: 'Verified & Ear-Notched ✓',
+            pts: '+60 Unlocked',
+            verified: true
+          }
+        ]
+      };
+    }
+
+    let state = createInitialState();
+    const API_BASE = '/api';
+    let backendConnected = false;
+    let backendConnecting = false;
+    let backendWriteTimer = null;
+    let backendWriteQueue = Promise.resolve();
+    let stateRevision = 0;
+    let localStateDirty = false;
+    let backendSummary = null;
+    let backendReports = [];
+    let mapApiLoading = null;
+    let liveMap = null;
+    let liveMapProvider = null;
+    let liveMapMarkers = [];
+    let capturedPhotoData = null;
+    let capturedEmbedding = null;
+    let capturedAt = null;
+    let geoLocation = null;
+    let linkedAnimalId = null;
+
+    async function apiRequest(path, options = {}) {
+      const requestOptions = Object.assign({ headers: {} }, options);
+      if (requestOptions.body && !requestOptions.headers['Content-Type']) {
+        requestOptions.headers['Content-Type'] = 'application/json';
+      }
+      const response = await fetch(`${API_BASE}${path}`, requestOptions);
+      let payload;
+      try {
+        payload = await response.json();
+      } catch (error) {
+        throw new Error(`Backend returned an invalid response (${response.status}).`);
+      }
+      if (!response.ok) {
+        const requestError = new Error(payload.error || `Backend request failed (${response.status}).`);
+        requestError.status = response.status;
+        throw requestError;
+      }
+      return payload;
+    }
+
+    function updateBackendStatus(connected, syncing = false) {
+      backendConnected = connected;
+      const badge = document.getElementById('backendStatus');
+      if (!badge) return;
+      badge.textContent = syncing ? 'Syncing' : (connected ? 'Synced' : 'Offline');
+      badge.title = syncing ? 'Saving app state to the backend.' : `Backend status: ${connected ? 'connected' : 'offline'}.`;
+      badge.className = connected ? 'text-emerald-300' : 'text-slate-300';
+    }
+
+    function queueBackendSync() {
+      if (!backendConnected) return;
+      clearTimeout(backendWriteTimer);
+      backendWriteTimer = setTimeout(() => {
+        const snapshot = JSON.stringify(state);
+        const revision = stateRevision;
+        updateBackendStatus(true, true);
+        backendWriteQueue = backendWriteQueue.catch(() => {}).then(async () => {
+          await apiRequest('/state', { method: 'PUT', body: snapshot });
+          if (stateRevision === revision) localStateDirty = false;
+          updateBackendStatus(true);
+        }).catch(error => {
+          updateBackendStatus(false);
+          console.warn('App state could not be synced to the backend.', error);
+        });
+      }, 350);
+    }
+
+    async function connectBackend() {
+      if (backendConnecting || window.location.protocol === 'file:') return;
+      backendConnecting = true;
+      const revisionAtStart = stateRevision;
+      try {
+        const result = await apiRequest('/state');
+        if (result.state && stateRevision === revisionAtStart && !localStateDirty) {
+          state = Object.assign(createInitialState(), result.state);
+          document.getElementById('ulbSelector').value = state.activeUlb;
+          setViewportMode(state.viewportMode || 'mobile');
+          setTheme(state.theme || 'kalinga');
+          applyLanguage();
+          populateWards();
+          renderAll();
+          switchTab(state.activeTab || 'spot');
+        }
+        updateBackendStatus(true);
+        if (!result.state || stateRevision !== revisionAtStart || localStateDirty) queueBackendSync();
+        await refreshBackendData();
+      } catch (error) {
+        updateBackendStatus(false);
+        console.warn('Backend unavailable; local preferences remain available.', error);
+      } finally {
+        backendConnecting = false;
+      }
+    }
+
+    async function refreshBackendData() {
+      if (!backendConnected) return;
+      const ulbKey = encodeURIComponent(state.activeUlb);
+      try {
+        const [reportsResult, summaryResult] = await Promise.all([
+          apiRequest(`/reports?ulbKey=${ulbKey}`),
+          apiRequest(`/dashboard/summary?ulbKey=${ulbKey}`)
+        ]);
+        backendReports = reportsResult.reports;
+        backendSummary = summaryResult.summary;
+        const wardByName = new Map(Object.values(state.wards).map(ward => [ward.name, ward]));
+        state.dogs = state.dogs.filter(dog => !dog.reportId).concat(backendReports.map(report => {
+          const ward = wardByName.get(report.ward);
+          const hasGps = Number.isFinite(report.latitude) && Number.isFinite(report.longitude);
+          return {
+            id: report.animal_id,
+            reportId: report.report_id,
+            wardKey: ward ? ward.key : Object.keys(state.wards)[0],
+            wardName: report.ward,
+            gps: hasGps ? `${Number(report.latitude).toFixed(5)}, ${Number(report.longitude).toFixed(5)}` : 'GPS unavailable',
+            desc: report.description,
+            verified: report.status === 'Verified',
+            booster: report.status,
+            symptom: report.symptom,
+            animalType: report.animal_type
+          };
+        }));
+        state.spotLogs = state.spotLogs.filter(log => !log.reportId).concat(backendReports.map(report => ({
+          reportId: report.report_id,
+          dogId: `${report.animal_id} · ${report.report_id}`,
+          ward: report.ward,
+          status: report.status,
+          pts: report.status === 'Verified' ? '+60 Unlocked' : '+10 pending',
+          verified: report.status === 'Verified'
+        })));
+        renderAll();
+        if (liveMap) await refreshLiveMapMarkers();
+      } catch (error) {
+        console.warn('Backend reports could not be loaded.', error);
+      }
+    }
+
+    setInterval(() => {
+      if (!backendConnected) connectBackend();
+    }, 20000);
+
+    // =========================================================================
+    // IN-BROWSER SPECIES SUGGESTIONS (TF.js + COCO-SSD)
+    // =========================================================================
+    let cocoModel = null;
+    let visionBusy = false;
+    let lastVisionResult = null;
+
+    async function initTensorFlowVision() {
+      const titleEl = document.getElementById('aiCamTitle');
+      const dotEl = document.getElementById('aiEngineDot');
+      if (state.lang !== 'od') titleEl.textContent = 'Loading on-device species suggestions…';
+      try {
+        if (typeof cocoSsd === 'undefined') throw new Error('COCO-SSD is not available.');
+        cocoModel = await cocoSsd.load({ base: 'lite_mobilenet_v2' });
+        if (state.lang !== 'od') titleEl.textContent = 'On-device species suggestion ready';
+        dotEl.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+      } catch (error) {
+        if (state.lang !== 'od') titleEl.textContent = 'On-device animal detection unavailable';
+        dotEl.className = 'w-2 h-2 rounded-full bg-sky-400 shrink-0';
+        console.warn('On-device animal detection is unavailable.', error);
+      }
+    }
+
+    async function runRealVisionPipeline() {
+      const overlay = document.getElementById('aiOverlayCanvas');
+      const video = document.getElementById('webcamVideo');
+      if (!overlay || !cocoModel || !camStream || visionBusy || video.readyState < 2) return;
+      visionBusy = true;
+      try {
+        overlay.width = video.videoWidth;
+        overlay.height = video.videoHeight;
+        const context = overlay.getContext('2d');
+        context.clearRect(0, 0, overlay.width, overlay.height);
+        const predictions = await cocoModel.detect(video, 20, 0.45);
+        const animal = predictions.find(prediction => ['dog', 'cat', 'cow', 'horse', 'sheep'].includes(prediction.class));
+        lastVisionResult = animal ? { detectedClass: animal.class, confidence: animal.score } : null;
+        if (animal) {
+          const [x, y, width, height] = animal.bbox;
+          context.strokeStyle = '#34D399';
+          context.lineWidth = Math.max(2, overlay.width / 240);
+          context.strokeRect(x, y, width, height);
+          context.fillStyle = 'rgba(11,37,32,0.85)';
+          context.fillRect(x, Math.max(0, y - 28), 190, 26);
+          context.fillStyle = '#FFFFFF';
+          context.font = `${Math.max(14, overlay.width / 60)}px sans-serif`;
+          context.fillText(`${animal.class} · ${(animal.score * 100).toFixed(0)}%`, x + 6, Math.max(18, y - 9));
+        }
+        updateAiScanBanner(lastVisionResult);
+      } catch (error) {
+        console.warn('On-device animal detection failed.', error);
+      } finally {
+        visionBusy = false;
+      }
+    }
+
+    function updateAiScanBanner(res) {
+      const pill = document.getElementById('aiScanPill');
+      const icon = document.getElementById('aiScanIcon');
+      const head = document.getElementById('aiScanHeadline');
+      const sub = document.getElementById('aiScanSubline');
+      const confEl = document.getElementById('aiConfScore');
+      const btn = document.getElementById('btnSubmitSpot');
+      const isOd = state.lang === 'od';
+
+      confEl.textContent = res ? `${(res.confidence * 100).toFixed(0)}%` : '—';
+      icon.className = `fa-solid ${res ? 'fa-paw text-emerald-700' : 'fa-camera text-amber-700'} text-sm shrink-0`;
+      pill.className = `absolute bottom-2.5 left-2.5 right-2.5 ${res ? 'bg-emerald-100/95' : 'bg-amber-100/95'} text-slate-950 rounded-2xl px-3 py-2 flex items-center justify-between shadow-lg z-20`;
+      head.textContent = res
+        ? `${isOd ? 'ପଶୁ ଦେଖାଗଲା' : 'Animal suggestion'}: ${res.detectedClass.toUpperCase()}`
+        : (isOd ? 'କ୍ୟାମେରା ଆରମ୍ଭ କରନ୍ତୁ' : 'Start camera to capture a report');
+      sub.textContent = isOd
+        ? 'AI ଚିହ୍ନଟ ପରାମର୍ଶ ମାତ୍ର; ପରିଚୟ କିମ୍ବା ରୋଗ ନିର୍ଣ୍ଣୟ ନୁହେଁ।'
+        : 'Species detection is a hint, not identity verification or a health diagnosis.';
+      btn.disabled = !capturedPhotoData;
+    }
+
+    function getCurrentViewfinderBase64() {
+      return capturedPhotoData ? capturedPhotoData.split(',')[1] : null;
+    }
+
+    // =========================================================================
+    // GEMINI API MULTIMODAL & ONE HEALTH COPILOT HELPERS
+    // =========================================================================
+    async function callGeminiApi(payload) {
+      return apiRequest('/gemini', { method: 'POST', body: JSON.stringify(payload) });
+    }
+
+    async function runGeminiVetTriage() {
+      const btn = document.getElementById('btnGeminiVetTriage');
+      const card = document.getElementById('geminiVetResultCard');
+      const urgencyEl = document.getElementById('geminiVetUrgency');
+      const summaryEl = document.getElementById('geminiVetSummary');
+      const odiaEl = document.getElementById('geminiVetOdia');
+
+      const wKey = document.getElementById('spotWardSelect').value;
+      const ward = state.wards[wKey];
+      const note = document.getElementById('spotNoteInput').value;
+      const base64Img = getCurrentViewfinderBase64();
+      if (!base64Img) {
+        showToast('Capture a photo first', 'AI image guidance requires a real camera capture.', 'warn');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-400"></i><span>${state.lang === 'od' ? 'Gemini ଦ୍ୱାରା ପଶୁ ଚିକିତ୍ସା ଯାଞ୍ଚ ଚାଲିଛି...' : 'Analyzing Animal & Zoonotic Risk with Gemini...'}</span>`;
+
+      const prompt = `You are a cautious animal-welfare information assistant. Review this camera image and field report; do not diagnose disease or rabies, and do not infer vaccination, sterilization, or ear-notch status from appearance.
+- Ward/City: ${ward.name} (${ulbProfiles[state.activeUlb].name})
+- Citizen Note: "${note}"
+- Selected Symptom: "${state.selectedSymptom}"
+- On-device object detection is only a species suggestion; it cannot identify an animal or determine health status.
+
+Return a concise JSON object with keys "recommendedSymptom" (one of ["Normal", "Accident SOS", "Drooling (Rabies Alert)", "Skin / Mange", "Aggressive"]), "urgency" (one of ["LOW RISK", "MODERATE", "HIGH SOS"]), "clinicalAssessment" (describe only visible features; state that a veterinarian must assess the animal), and "odiaGuidance" (a short safety reminder in Odia script).`;
+
+      try {
+        const result = await callGeminiApi({
+          contents: [{
+            role: 'user',
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType: 'image/jpeg', data: base64Img } }
+            ]
+          }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                recommendedSymptom: { type: 'STRING' },
+                urgency: { type: 'STRING' },
+                clinicalAssessment: { type: 'STRING' },
+                odiaGuidance: { type: 'STRING' }
+              },
+              required: ['recommendedSymptom', 'urgency', 'clinicalAssessment', 'odiaGuidance']
+            }
+          }
+        });
+
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        const parsed = JSON.parse(rawText);
+
+        card.classList.remove('hidden');
+        urgencyEl.textContent = parsed.urgency || 'MODERATE';
+        urgencyEl.className = `mono text-[10px] font-extrabold px-2 py-0.5 rounded-full text-white ${
+          parsed.urgency === 'HIGH SOS' ? 'bg-rose-600' : (parsed.urgency === 'MODERATE' ? 'bg-amber-600' : 'bg-emerald-600')
+        }`;
+        summaryEl.textContent = parsed.clinicalAssessment;
+        odiaEl.textContent = `ଓଡ଼ିଆ ସୂଚନା: ${parsed.odiaGuidance}`;
+
+        showToast(
+          state.lang === 'od' ? 'Gemini ପଶୁ ଚିକିତ୍ସା ଯାଞ୍ଚ ସମ୍ପୂର୍ଣ୍ଣ' : 'Gemini Vet Triage Complete',
+          `Suggested category: ${parsed.recommendedSymptom}. Confirm it with a veterinary professional.`
+        );
+      } catch (error) {
+        card.classList.remove('hidden');
+        urgencyEl.textContent = 'UNAVAILABLE';
+        urgencyEl.className = 'mono text-[10px] font-extrabold px-2 py-0.5 rounded-full text-white bg-slate-500';
+        summaryEl.textContent = `AI guidance is unavailable (${error.message}). No clinical assessment was made.`;
+        odiaEl.textContent = 'ଓଡ଼ିଆ ସୂଚନା: ସଠିକ୍ ମୂଲ୍ୟାଙ୍କନ ପାଇଁ ଯୋଗ୍ୟ ପଶୁ ଚିକିତ୍ସକଙ୍କୁ ସମ୍ପର୍କ କରନ୍ତୁ।';
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i><span data-i18n="aiVetBtn">${t('aiVetBtn')}</span>`;
+      }
+    }
+
+    async function runGeminiDispatchAdvisor(targetPanel) {
+      const isMap = targetPanel === 'map';
+      const btn = document.getElementById(isMap ? 'btnAiDispatchPlan' : 'btnHealthAiBrief');
+      const out = document.getElementById(isMap ? 'aiDispatchOutputMap' : 'aiDispatchOutputHealth');
+      const ulb = ulbProfiles[state.activeUlb];
+      const wardsSummary = Object.values(state.wards).map(w => `${w.name}: ${w.unverified} unverified, ${w.sterilized}% sterilized, risk=${w.risk}`).join('; ');
+
+      const origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>${state.lang === 'od' ? 'ବିଶ୍ଳେଷଣ ଚାଲିଛି...' : 'Thinking...'}</span>`;
+      out.classList.remove('hidden');
+      out.innerHTML = `<span class="text-amber-600 font-bold"><i class="fa-solid fa-circle-notch fa-spin mr-1"></i>${state.lang === 'od' ? 'ଲାଇଭ୍ ୱାର୍ଡ ତଥ୍ୟ ଓ ABC-2023 ରୁଟିଂ ବିଶ୍ଳେଷଣ ଚାଲିଛି...' : 'Synthesizing live ward telemetry & ABC-2023 routing...'}</span>`;
+
+      const prompt = `Act as the Chief Veterinary & One Health AI Advisor for ${ulb.name}, Odisha.
+Current Telemetry:
+- Herd Immunity Coverage: ${state.herdImmunity}% (WHO Target: >=70%)
+- Monthly Human Dog Bites: ${ulb.bites} | ARV Cold-Chain Vials: ${ulb.arv}
+- Active SOS Alerts: ${state.sosList.length}
+- Wards: ${wardsSummary}
+- Language preference: ${state.lang === 'od' ? 'Odia script (ଓଡ଼ିଆ)' : 'English'}
+
+Generate a crisp 3-bullet operational plan (max 95 words total):
+1. Priority Van Route (batching 5+ dog clusters & enforcing <=200m ABC Rules 2023 release).
+2. Zoonotic Outbreak Mitigation (rabies/monsoon leptospirosis hotspot control).
+3. AWBI Schedule-III / Hospital ARV Clinic coordination.`;
+
+      try {
+        const res = await callGeminiApi({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }]
+        });
+        const text = res?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        out.innerHTML = text.replace(/\n/g, '<br/>').replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+      } catch (err) {
+        const topWard = Object.values(state.wards).sort((a, b) => b.unverified - a.unverified)[0];
+        if (state.lang === 'od') {
+          out.innerHTML = `
+            <b>୧. ପ୍ରାଥମିକ ଭ୍ୟାନ୍ ରୁଟ୍:</b> ପ୍ରଥମେ <b>${topWard.name}</b> (${topWard.unverified} ଅଯାଞ୍ଚିତ ପିନ୍) କୁ ମୋବାଇଲ୍ ଭ୍ୟାନ୍ #04 ପଠାନ୍ତୁ; ABC ନିୟମ ୨୦୨୩ ଅନୁଯାୟୀ ≤୨୦୦ ମିଟର ପରିଧି ମଧ୍ୟରେ ମୁକ୍ତି ସୁନିଶ୍ଚିତ କରନ୍ତୁ।<br/>
+            <b>୨. ସଂକ୍ରମଣ ନିୟନ୍ତ୍ରଣ:</b> ଅଳିଆ ଗଦା ନିକଟରେ ରିଙ୍ଗ-ଟୀକାକରଣ କରନ୍ତୁ ଏବଂ ${state.sosList.length}ଟି ସକ୍ରିୟ SOS ସୂଚନାକୁ ${ulb.hospital} ସହିତ ଯୋଡ଼ନ୍ତୁ।<br/>
+            <b>୩. ପ୍ରତିରୋଧକ ଲକ୍ଷ୍ୟ:</b> WHO ର ୭୦% ଲକ୍ଷ୍ୟ ପୂରଣ ପାଇଁ ${ulb.short} ରେ ଆଉ ~${Math.max(40, Math.round((70 - state.herdImmunity) * 120))}ଟି କୁକୁରଙ୍କୁ ଟୀକା ଦିଅନ୍ତୁ।
+          `;
+        } else {
+          out.innerHTML = `
+            <b>1. Priority Van Route:</b> Dispatch Mobile Van #04 to <b>${topWard.name}</b> (${topWard.unverified} unverified pins) first; enforce ≤200m capture-to-release geo-fence under ABC Rules 2023.<br/>
+            <b>2. Zoonotic Control:</b> Ring-vaccinate garbage hotspots &amp; sync ${state.sosList.length} active SOS alerts with ${ulb.hospital}.<br/>
+            <b>3. Herd Immunity Gap:</b> Vaccinate ~${Math.max(40, Math.round((70 - state.herdImmunity) * 120))} more strays in ${ulb.short} to cross the 70% WHO threshold.
+          `;
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
+    }
+
+    async function runGeminiPepCopilot() {
+      const btn = document.getElementById('btnPepCopilot');
+      const box = document.getElementById('pepCopilotResult');
+      const badge = document.getElementById('pepCategoryBadge');
+      const body = document.getElementById('pepGuidanceBody');
+
+      const dog = state.dogs.find(d => d.id === document.getElementById('passportDogSelect').value) || state.dogs[0];
+      const ulb = ulbProfiles[state.activeUlb];
+
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-rose-400"></i><span>${state.lang === 'od' ? 'WHO PEP ଓ ଡାକ୍ତରଖାନା ପରାମର୍ଶ ପ୍ରସ୍ତୁତ ହେଉଛି...' : 'Generating WHO PEP & Hospital Guidance...'}</span>`;
+
+      const prompt = `Provide brief, cautious general information for a citizen in ${ulb.name}, Odisha who may have been exposed to animal ${dog.id} (${dog.desc}) in ${dog.wardName}. Do not diagnose or prescribe a treatment regimen.
+Animal vaccination status: ${dog.reportId ? 'UNKNOWN; a municipal report review does not verify vaccination' : (dog.verified ? 'A demo record says vaccinated; this is not a substitute for clinical confirmation' : 'UNKNOWN')}.
+Nearest Govt ARV Center: ${ulb.hospital}.
+Language: ${state.lang === 'od' ? 'Odia script (ଓଡ଼ିଆ)' : 'English'}.
+Respond in 4 concise bullet points (max 90 words): wash a bite or scratch promptly and thoroughly with soap and running water; seek immediate assessment from a qualified healthcare professional; they determine indicated vaccine/immunoglobulin under current local guidance; do not delay care to observe the animal. Clearly say this is not a diagnosis or personalized treatment.`;
+
+      try {
+        const res = await callGeminiApi({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }]
+        });
+        const text = res?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        box.classList.remove('hidden');
+        badge.textContent = dog.reportId ? 'REPORT REVIEWED • VACCINE UNKNOWN' : (dog.verified ? 'DEMO RECORD • CONFIRM CLINICALLY' : 'VACCINE UNKNOWN');
+        body.innerHTML = text.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+      } catch (err) {
+        box.classList.remove('hidden');
+        badge.textContent = dog.reportId ? 'REPORT REVIEWED • VACCINE UNKNOWN' : (dog.verified ? 'DEMO RECORD • CONFIRM CLINICALLY' : 'VACCINE UNKNOWN');
+        if (state.lang === 'od') {
+          body.innerHTML = `• <b>ତୁରନ୍ତ:</b> କାମୁଡ଼ା ବା ଆମ୍ପୁଡ଼ା ସ୍ଥାନକୁ ସାବୁନ ଓ ପ୍ରବାହିତ ପାଣିରେ ଭଲ ଭାବେ ଧୋଇଦିଅନ୍ତୁ।<br/>• <b>ଚିକିତ୍ସା:</b> ଯଥାଶୀଘ୍ର ଯୋଗ୍ୟ ସ୍ୱାସ୍ଥ୍ୟକର୍ମୀଙ୍କୁ ଦେଖାନ୍ତୁ; ସେମାନେ ଟୀକା ଓ ଇମ୍ୟୁନୋଗ୍ଲୋବୁଲିନ୍ ଆବଶ୍ୟକତା ନିର୍ଣ୍ଣୟ କରିବେ।<br/>• ଏହି ରିପୋର୍ଟ ଟୀକାକରଣ ପ୍ରମାଣ କରେନାହିଁ। ପଶୁକୁ ନିରୀକ୍ଷଣ କରିବା ପାଇଁ ଚିକିତ୍ସା ବିଳମ୍ବ କରନ୍ତୁ ନାହିଁ। ଏହା ସାଧାରଣ ସୂଚନା, ବ୍ୟକ୍ତିଗତ ଚିକିତ୍ସା ପରାମର୍ଶ ନୁହେଁ।`;
+        } else {
+          body.innerHTML = `• <b>Immediate care:</b> Wash any bite or scratch thoroughly with soap and running water.<br/>• <b>Get assessed promptly:</b> A qualified healthcare professional will determine whether vaccine or immunoglobulin is needed under current local guidance.<br/>• A reviewed report does not verify vaccination. Do not delay care to observe the animal. This is general information, not a diagnosis or personalized treatment.`;
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-user-doctor text-rose-400"></i><span data-i18n="pepBtn">${t('pepBtn')}</span>`;
+      }
+    }
+
+    // =========================================================================
+    // VIEWPORT MODE, THEME, LANGUAGE & CLOCK
+    // =========================================================================
+    function setViewportMode(mode) {
+      state.viewportMode = mode;
+      document.body.classList.remove('mode-mobile', 'mode-desktop');
+      document.body.classList.add(mode === 'desktop' ? 'mode-desktop' : 'mode-mobile');
+
+      const btnMobile = document.getElementById('btnModeMobile');
+      const btnDesktop = document.getElementById('btnModeDesktop');
+      if (mode === 'desktop') {
+        btnDesktop.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950 transition flex items-center gap-1.5';
+        btnMobile.className = 'px-3 py-1 rounded-full text-[11px] font-bold text-slate-200 hover:text-white transition flex items-center gap-1.5';
+      } else {
+        btnMobile.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950 transition flex items-center gap-1.5';
+        btnDesktop.className = 'px-3 py-1 rounded-full text-[11px] font-bold text-slate-200 hover:text-white transition flex items-center gap-1.5';
+      }
+      saveState();
+    }
+
+    function setTheme(themeName) {
+      state.theme = themeName;
+      document.documentElement.setAttribute('data-theme', themeName);
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        btn.classList.remove('bg-emerald-600', 'text-white');
+        btn.classList.add('text-slate-300');
+      });
+      const activePill = document.getElementById(`themePill-${themeName}`);
+      if (activePill) {
+        activePill.classList.add('bg-emerald-600', 'text-white');
+        activePill.classList.remove('text-slate-300');
+      }
+      saveState();
+    }
+
+    function toggleLanguage() {
+      state.lang = state.lang === 'en' ? 'od' : 'en';
+      applyLanguage();
+      renderAll();
+      showToast(
+        state.lang === 'od' ? 'ଭାଷା ଓଡ଼ିଆକୁ ବଦଳାଗଲା' : 'Switched to English',
+        state.lang === 'od' ? 'ଆପ୍ ବର୍ତ୍ତମାନ ଓଡ଼ିଆରେ ଉପଲବ୍ଧ।' : 'Interface restored to English.'
+      );
+      saveState();
+    }
+
+    let pptCleanMode = false;
+    function togglePptCleanMode() {
+      pptCleanMode = !pptCleanMode;
+      const bar = document.getElementById('mobileStatusBar');
+      const btn = document.getElementById('btnPptMode');
+      if (pptCleanMode) {
+        if (bar) bar.style.visibility = 'hidden';
+        btn.classList.add('bg-sky-500', 'text-slate-950');
+        btn.classList.remove('text-sky-300');
+        showToast('PPT Clean Frame Active', 'Status bar hidden for crisp presentation screenshots.');
+      } else {
+        if (bar) bar.style.visibility = 'visible';
+        btn.classList.remove('bg-sky-500', 'text-slate-950');
+        btn.classList.add('text-sky-300');
+      }
+    }
+
+    function updatePhoneClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const el = document.getElementById('livePhoneClock');
+      if (el) el.textContent = `${hh}:${mm}`;
+    }
+
+    // =========================================================================
+    // TAB SWITCHER, TOAST & ULB SWITCHER
+    // =========================================================================
+    function switchTab(tabKey) {
+      state.activeTab = tabKey;
+      if (tabKey !== 'spot' && (camStream || cameraStarting)) stopGeoCamera();
+      document.querySelectorAll('.tab-view').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`view-${tabKey}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.bottom-tab').forEach(btn => {
+        btn.classList.remove('text-emerald-600', 'bg-emerald-500/15');
+        btn.classList.add('text-slate-400');
+      });
+      const activeBtn = document.getElementById(`nav-${tabKey}`);
+      if (activeBtn) {
+        activeBtn.classList.add('text-emerald-600', 'bg-emerald-500/15');
+        activeBtn.classList.remove('text-slate-400');
+      }
+
+      if (tabKey === 'health') {
+        setTimeout(initOneHealthChart, 60);
+      }
+      renderAll();
+    }
+
+    let toastTimeout;
+    function showToast(title, msg, level = 'ok') {
+      const box = document.getElementById('appToast');
+      const icon = document.getElementById('appToastIcon');
+      document.getElementById('appToastTitle').textContent = title;
+      document.getElementById('appToastMsg').textContent = msg;
+
+      icon.className = 'fa-solid text-base mt-0.5 ';
+      if (level === 'err') icon.classList.add('fa-circle-exclamation', 'text-rose-400');
+      else if (level === 'warn') icon.classList.add('fa-triangle-exclamation', 'text-amber-400');
+      else icon.classList.add('fa-circle-check', 'text-emerald-400');
+
+      box.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(hideToast, 4200);
+    }
+
+    function hideToast() {
+      document.getElementById('appToast').classList.add('hidden');
+    }
+
+    function switchUlb(ulbKey) {
+      state.activeUlb = ulbKey;
+      const profile = ulbProfiles[ulbKey];
+      state.wards = JSON.parse(JSON.stringify(profile.wards));
+      state.selectedWardKey = Object.keys(state.wards)[0];
+      state.herdImmunity = profile.coverage;
+      populateWards();
+      renderAll();
+      refreshBackendData();
+      if (liveMap) {
+        liveMap.setCenter(getMapCenter(ulbKey));
+        refreshLiveMapMarkers();
+      }
+      showToast(
+        state.lang === 'od' ? 'ULB ପରିବର୍ତ୍ତନ ହେଲା' : 'ULB Switched',
+        state.lang === 'od' ? `ବର୍ତ୍ତମାନ ${profile.name} GIS ଓ ୱାନ୍ ହେଲ୍ଥ ତଥ୍ୟ ଦେଖାଯାଉଛି।` : `Now viewing ${profile.name} GIS & One Health Surveillance.`
+      );
+    }
+
+    function populateWards() {
+      const sel = document.getElementById('spotWardSelect');
+      if (!sel) return;
+      sel.innerHTML = Object.values(state.wards)
+        .map(w => `<option value="${w.key}">${w.name}</option>`)
+        .join('');
+      if (state.wards[state.selectedWardKey]) sel.value = state.selectedWardKey;
+      updateCamGps();
+    }
+
+    function getMapCenter(ulbKey) {
+      const centers = {
+        bmc: { lat: 20.2961, lng: 85.8245 },
+        cmc: { lat: 20.4625, lng: 85.8830 },
+        puri: { lat: 19.8134, lng: 85.8312 },
+        rourkela: { lat: 22.2604, lng: 84.8536 },
+        berhampur: { lat: 19.3150, lng: 84.7941 },
+        sambalpur: { lat: 21.4669, lng: 83.9812 }
+      };
+      return centers[ulbKey] || centers.bmc;
+    }
+
+    async function loadMapSdk() {
+      if (window.mappls && window.mappls.Map) {
+        liveMapProvider = 'mappls';
+        return;
+      }
+      if (window.google && window.google.maps) {
+        liveMapProvider = 'google';
+        return;
+      }
+      if (mapApiLoading) return mapApiLoading;
+      const config = await apiRequest('/config');
+      const useMappls = Boolean(config.mapplsApiKey);
+      const apiKey = useMappls ? config.mapplsApiKey : config.googleMapsApiKey;
+      if (!apiKey) {
+        throw new Error('Live map key is not configured. Set MAPPLS_API_KEY on the server.');
+      }
+      mapApiLoading = new Promise((resolve, reject) => {
+        const callbackName = 'pashuMapsReady';
+        const script = document.createElement('script');
+        const fail = () => {
+          delete window[callbackName];
+          mapApiLoading = null;
+          liveMapProvider = null;
+          reject(new Error(`${useMappls ? 'Mappls' : 'Google Maps'} could not be loaded.`));
+        };
+        script.onerror = fail;
+        if (useMappls) {
+          script.onload = () => {
+            if (window.mappls && window.mappls.Map) {
+              liveMapProvider = 'mappls';
+              resolve();
+            } else {
+              fail();
+            }
+          };
+          script.src = `https://sdk.mappls.com/map/sdk/web?v=3.0&access_token=${encodeURIComponent(apiKey)}`;
+        } else {
+          window[callbackName] = () => {
+            delete window[callbackName];
+            liveMapProvider = 'google';
+            resolve();
+          };
+          script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&callback=${callbackName}&loading=async`;
+        }
+        script.async = true;
+        script.defer = true;
+        document.head.append(script);
+      });
+      try {
+        await mapApiLoading;
+      } catch (error) {
+        mapApiLoading = null;
+        throw error;
+      }
+    }
+
+    function escapeMapText(value) {
+      return String(value).replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[character]);
+    }
+
+    async function toggleLiveMap() {
+      const liveContainer = document.getElementById('liveMapContainer');
+      const vectorContainer = document.getElementById('vectorMapContainer');
+      const showLiveMap = liveContainer.classList.contains('hidden');
+      if (!showLiveMap) {
+        liveContainer.classList.add('hidden');
+        vectorContainer.classList.remove('hidden');
+        return;
+      }
+      liveContainer.classList.remove('hidden');
+      vectorContainer.classList.add('hidden');
+      try {
+        await loadMapSdk();
+        if (!liveMap && liveMapProvider === 'mappls') {
+          liveMap = new mappls.Map('liveMapContainer', {
+            center: getMapCenter(state.activeUlb),
+            zoom: 13,
+            fullscreenControl: false
+          });
+        } else if (!liveMap && liveMapProvider === 'google') {
+          liveMap = new google.maps.Map(liveContainer, {
+            center: getMapCenter(state.activeUlb),
+            zoom: 13,
+            mapTypeControl: false,
+            streetViewControl: false,
+            fullscreenControl: false
+          });
+        }
+        document.getElementById('liveMapStatus').classList.add('hidden');
+        await refreshLiveMapMarkers();
+      } catch (error) {
+        document.getElementById('liveMapStatus').textContent = error.message;
+        document.getElementById('liveMapStatus').classList.remove('hidden');
+        showToast('Live map unavailable', error.message, 'warn');
+      }
+    }
+
+    async function refreshLiveMapMarkers() {
+      if (!liveMap) return;
+      const result = await apiRequest(`/map/sightings?ulbKey=${encodeURIComponent(state.activeUlb)}`);
+      liveMapMarkers.forEach(marker => {
+        if (liveMapProvider === 'mappls') mappls.remove({ map: liveMap, layer: marker });
+        else marker.setMap(null);
+      });
+      liveMapMarkers = [];
+      const infoWindow = liveMapProvider === 'google' ? new google.maps.InfoWindow() : null;
+      result.sightings.forEach(sighting => {
+        const position = { lat: Number(sighting.latitude), lng: Number(sighting.longitude) };
+        let marker;
+        if (liveMapProvider === 'mappls') {
+          const popup = `${escapeMapText(sighting.animal_type)} · ${escapeMapText(sighting.ward)} · ${escapeMapText(sighting.status)}`;
+          marker = new mappls.Marker({
+            map: liveMap,
+            position,
+            popupOptions: true,
+            popupHtml: `<div>${popup}</div>`
+          });
+        } else {
+          marker = new google.maps.Marker({
+            map: liveMap,
+            position,
+            title: `${sighting.animal_type} · ${sighting.ward}`
+          });
+          marker.addListener('click', () => {
+            const content = document.createElement('div');
+            content.textContent = `${sighting.animal_type} · ${sighting.ward} · ${sighting.status}`;
+            infoWindow.setContent(content);
+            infoWindow.open({ map: liveMap, anchor: marker });
+          });
+        }
+        liveMapMarkers.push(marker);
+      });
+      liveMap.setCenter(getMapCenter(state.activeUlb));
+    }
+
+    // =========================================================================
+    // TAB 1: SPOTTER, AI CAMERA & REWARDS
+    // =========================================================================
+    let camStream = null;
+    let liveDetectInterval = null;
+    let cameraStarting = false;
+    async function toggleLiveWebcam() {
+      const lbl = document.getElementById('webcamLabel');
+
+      if (camStream || cameraStarting) {
+        stopGeoCamera();
+        return;
+      }
+
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Camera access requires localhost or HTTPS.');
+        }
+        cameraStarting = true;
+        document.body.classList.add('camera-open');
+        document.getElementById('appShell').classList.add('camera-open');
+        document.getElementById('cameraCard').classList.add('camera-fullscreen');
+        document.getElementById('captureStatus').textContent = 'Requesting access to the rear camera…';
+        lbl.textContent = 'Stop Camera';
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: 'environment' } },
+          audio: false
+        });
+        if (!cameraStarting) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+        const track = stream.getVideoTracks()[0];
+        const facingMode = track && track.getSettings ? track.getSettings().facingMode : null;
+        if (facingMode && facingMode !== 'environment') {
+          stream.getTracks().forEach(activeTrack => activeTrack.stop());
+          throw new Error('The device did not provide a rear-facing camera. No front-camera fallback is used.');
+        }
+        camStream = stream;
+        const video = document.getElementById('webcamVideo');
+        const stage = document.getElementById('svgDogStage');
+        video.srcObject = camStream;
+        await video.play();
+        video.classList.remove('hidden');
+        stage.classList.add('hidden');
+        lbl.textContent = 'Stop Camera';
+        document.getElementById('btnCaptureGeo').disabled = false;
+        clearInterval(liveDetectInterval);
+        liveDetectInterval = setInterval(() => {
+          runRealVisionPipeline().catch(error => console.warn('Animal detection failed.', error));
+        }, 1000);
+      } catch (error) {
+        const wasCancelled = !cameraStarting;
+        stopGeoCamera();
+        if (!wasCancelled) {
+          const rearCameraUnavailable = ['OverconstrainedError', 'NotFoundError', 'DevicesNotFoundError'].includes(error.name);
+          showToast(
+            rearCameraUnavailable ? 'Rear camera unavailable' : 'Camera unavailable',
+            rearCameraUnavailable
+              ? 'This device could not provide a rear-facing camera. No front-camera fallback is used.'
+              : (error.message || 'Allow rear-camera access and try again.'),
+            'err'
+          );
+        }
+      } finally {
+        cameraStarting = false;
+      }
+    }
+
+    function stopGeoCamera() {
+      cameraStarting = false;
+      if (camStream) camStream.getTracks().forEach(track => track.stop());
+      camStream = null;
+      clearInterval(liveDetectInterval);
+      liveDetectInterval = null;
+      const video = document.getElementById('webcamVideo');
+      video.srcObject = null;
+      video.classList.add('hidden');
+      document.getElementById('svgDogStage').classList.toggle('hidden', Boolean(capturedPhotoData));
+      document.getElementById('cameraCard').classList.remove('camera-fullscreen');
+      document.getElementById('appShell').classList.remove('camera-open');
+      document.body.classList.remove('camera-open');
+      if (!capturedPhotoData) {
+        document.getElementById('captureStatus').textContent = 'Camera closed. Start camera to take a geotagged photo.';
+      }
+      document.getElementById('aiOverlayCanvas').getContext('2d').clearRect(0, 0, 360, 224);
+      document.getElementById('btnCaptureGeo').disabled = true;
+      document.getElementById('webcamLabel').textContent = 'Start Camera';
+    }
+
+    function computeEmbeddingFromImage(image) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 8;
+      canvas.height = 8;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      context.drawImage(image, 0, 0, 8, 8);
+      const pixels = context.getImageData(0, 0, 8, 8).data;
+      const embedding = [];
+      for (let y = 0; y < 8; y += 1) {
+        for (let x = 0; x < 8; x += 1) {
+          const offset = (y * 8 + x) * 4;
+          embedding.push(pixels[offset] / 255, pixels[offset + 1] / 255, pixels[offset + 2] / 255);
+        }
+      }
+      return embedding;
+    }
+
+    async function runAnimalSimilarityLookup() {
+      const result = await apiRequest('/animals/match', {
+        method: 'POST',
+        body: JSON.stringify({ embedding: capturedEmbedding, ulbKey: state.activeUlb })
+      });
+      const results = document.getElementById('similarAnimalResults');
+      results.replaceChildren();
+      const matches = result.matches || [];
+      document.getElementById('similarAnimalPanel').classList.toggle('hidden', matches.length === 0);
+      document.getElementById('btnNewAnimal').classList.toggle('hidden', matches.length === 0);
+      matches.forEach(match => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 rounded-lg bg-emerald-50 px-2 py-1';
+        const label = document.createElement('span');
+        label.className = 'min-w-0 truncate';
+        label.textContent = `${match.animalType} · ${match.ward} · ${(match.similarity * 100).toFixed(0)}% similar`;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'shrink-0 rounded bg-emerald-700 px-2 py-1 text-[9px] font-bold text-white';
+        button.textContent = 'Link';
+        button.addEventListener('click', () => linkMatchedAnimal(match.animalId));
+        row.append(label, button);
+        results.append(row);
+      });
+    }
+
+    async function geoCapture() {
+      const video = document.getElementById('webcamVideo');
+      if (!camStream || video.readyState < 2 || !video.videoWidth) {
+        showToast('Start the camera first', 'A camera photo is required before reporting.', 'warn');
+        return;
+      }
+      const button = document.getElementById('btnCaptureGeo');
+      button.disabled = true;
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 1280 / video.videoWidth, 960 / video.videoHeight);
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      capturedPhotoData = canvas.toDataURL('image/jpeg', 0.78);
+      capturedAt = new Date().toISOString();
+      geoLocation = null;
+      const preview = document.getElementById('capturedPhotoPreview');
+      preview.src = capturedPhotoData;
+      preview.classList.remove('hidden');
+      stopGeoCamera();
+      document.getElementById('captureStatus').textContent = 'Photo captured; requesting current location…';
+      try {
+        if (!navigator.geolocation) throw new Error('Location is unavailable in this browser.');
+        const position = await new Promise((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 0
+          });
+        });
+        geoLocation = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          acc: position.coords.accuracy
+        };
+        document.getElementById('captureStatus').textContent = `GPS captured (±${Math.round(geoLocation.acc)} m).`;
+        document.getElementById('camGpsText').textContent = `${geoLocation.lat.toFixed(5)}, ${geoLocation.lng.toFixed(5)}`;
+      } catch (error) {
+        document.getElementById('captureStatus').textContent = 'GPS unavailable. The report will use the selected ward.';
+        document.getElementById('camGpsText').textContent = 'GPS unavailable';
+      }
+      capturedEmbedding = computeEmbeddingFromImage(canvas);
+      document.getElementById('btnSubmitSpot').disabled = false;
+      updateAiScanBanner(lastVisionResult);
+      try {
+        await runAnimalSimilarityLookup();
+      } catch (error) {
+        console.warn('Photo similarity lookup unavailable.', error);
+        showToast('Similarity lookup unavailable', 'You can still submit a new-animal report.', 'warn');
+      }
+    }
+
+    function clearAnimalMatch() {
+      linkedAnimalId = null;
+      showToast('New animal selected', 'This sighting will create a new animal record.');
+    }
+
+    function geoRetake(showMessage = true) {
+      stopGeoCamera();
+      capturedPhotoData = null;
+      capturedEmbedding = null;
+      capturedAt = null;
+      geoLocation = null;
+      linkedAnimalId = null;
+      const preview = document.getElementById('capturedPhotoPreview');
+      preview.removeAttribute('src');
+      preview.classList.add('hidden');
+      document.getElementById('svgDogStage').classList.remove('hidden');
+      document.getElementById('captureStatus').textContent = 'Start camera to take a geotagged photo.';
+      document.getElementById('similarAnimalPanel').classList.add('hidden');
+      document.getElementById('similarAnimalResults').replaceChildren();
+      document.getElementById('btnNewAnimal').classList.add('hidden');
+      document.getElementById('btnSubmitSpot').disabled = true;
+      document.getElementById('camGpsText').textContent = 'GPS not captured';
+      if (showMessage) showToast('Capture cleared', 'Start the camera to take another photo.');
+    }
+
+    function selectSymptom(sym) {
+      state.selectedSymptom = sym;
+      document.querySelectorAll('.sym-pill').forEach(p => {
+        p.classList.remove('border-2', 'border-emerald-600', 'bg-emerald-500/10', 'border-rose-500', 'bg-rose-500/10', 'border-amber-500', 'bg-amber-500/10');
+        p.classList.add('border', 'border-slate-200');
+      });
+      const el = document.getElementById(`symBtn-${sym}`);
+      if (!el) return;
+      el.classList.remove('border', 'border-slate-200');
+      if (sym === 'Normal') el.classList.add('border-2', 'border-emerald-600', 'bg-emerald-500/10');
+      else if (sym.includes('Drooling') || sym === 'Aggressive') el.classList.add('border-2', 'border-rose-500', 'bg-rose-500/10');
+      else el.classList.add('border-2', 'border-amber-500', 'bg-amber-500/10');
+    }
+
+    function updateCamGps() {
+      const wKey = document.getElementById('spotWardSelect').value;
+      const w = state.wards[wKey];
+      if (!w) return;
+      const loc = w.name.includes('•') ? w.name.split('•')[1].trim() : w.name;
+      const gps = geoLocation
+        ? `${geoLocation.lat.toFixed(5)}, ${geoLocation.lng.toFixed(5)}`
+        : 'GPS not captured';
+      document.getElementById('camGpsText').textContent = `${gps} • ${loc}`;
+    }
+
+    function linkMatchedAnimal(animalId) {
+      if (!animalId) {
+        showToast('Select an animal first', 'Choose a similarity suggestion to link it.', 'warn');
+        return;
+      }
+      linkedAnimalId = animalId;
+      showToast('Animal selected', 'The existing record will be linked after report submission.');
+    }
+
+    async function submitSpotterReport() {
+      if (!capturedPhotoData || !capturedEmbedding || !capturedAt) {
+        showToast('Capture a photo first', 'Use the camera to capture the animal before submitting.', 'warn');
+        return;
+      }
+      const wKey = document.getElementById('spotWardSelect').value;
+      const w = state.wards[wKey];
+      if (!w) {
+        showToast('Select a ward', 'Choose the sighting ward before submitting.', 'err');
+        return;
+      }
+      const shortUlb = ulbProfiles[state.activeUlb].short;
+      const note = document.getElementById('spotNoteInput').value.trim() || 'Animal sighting';
+      const animalType = document.getElementById('spotAnimalType').value;
+      const submitButton = document.getElementById('btnSubmitSpot');
+      submitButton.disabled = true;
+      submitButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Saving report…</span>';
+      let savedReport;
+      try {
+        const response = await apiRequest('/reports', {
+          method: 'POST',
+          body: JSON.stringify({
+            description: note,
+            ward: w.name,
+            animalType,
+            symptom: state.selectedSymptom,
+            photoData: capturedPhotoData,
+            embedding: capturedEmbedding,
+            latitude: geoLocation ? geoLocation.lat : null,
+            longitude: geoLocation ? geoLocation.lng : null,
+            accuracyMeters: geoLocation ? geoLocation.acc : null,
+            capturedAt,
+            ulbKey: state.activeUlb,
+            ...(linkedAnimalId ? { existingAnimalId: linkedAnimalId } : {})
+          })
+        });
+        savedReport = response.report;
+      } catch (error) {
+        showToast('Report not saved', `${error.message || 'Backend unavailable.'} Your photo and report details are still here.`, 'err');
+        submitButton.disabled = false;
+        submitButton.innerHTML = `<i class="fa-solid fa-paper-plane"></i><span>${t('submitBtn')}</span>`;
+        return;
+      }
+
+      const newId = savedReport.animalId;
+      const gps = geoLocation
+        ? `${geoLocation.lat.toFixed(5)}, ${geoLocation.lng.toFixed(5)}`
+        : 'GPS unavailable';
+      state.dogs.unshift({
+        id: newId,
+        reportId: savedReport.reportId,
+        muzzle: newId,
+        wardKey: wKey,
+        wardName: w.name,
+        gps,
+        desc: note,
+        animalType,
+        verified: false,
+        booster: savedReport.status,
+        symptom: state.selectedSymptom
+      });
+
+      if (state.selectedSymptom !== 'Normal') {
+        w.status = 'sos';
+        state.sosList.unshift({
+          id: savedReport.reportId,
+          type: state.selectedSymptom,
+          ward: w.name,
+          time: 'Just now',
+          note: `${note} (${newId}) flagged via Citizen Spotter.`
+        });
+      } else if (w.unverified >= 5 && w.status !== 'sos') {
+        w.status = 'priority';
+      }
+
+      state.pendingPoints += 10;
+      state.spotLogs.unshift({
+        reportId: savedReport.reportId,
+        dogId: `${newId} · ${savedReport.reportId}`,
+        ward: w.name,
+        status: 'Pending municipal review',
+        pts: '+10 (+50 escrow)',
+        verified: false
+      });
+
+      renderAll();
+      await refreshBackendData();
+      showToast(
+        'Report submitted',
+        `${savedReport.reportId} · ${newId} · ${w.name}. ${shortUlb} review is pending.`
+      );
+      geoRetake(false);
+    }
+
+    function redeemPerk(title, cost, isBadge = false) {
+      if (state.verifiedPoints < cost) {
+        showToast(
+          state.lang === 'od' ? 'ଅଧିକ ପ୍ରମାଣିତ ପଏଣ୍ଟ ଆବଶ୍ୟକ' : 'Need More Verified Points',
+          state.lang === 'od'
+            ? `ଆପଣଙ୍କ ପାଖରେ ${state.verifiedPoints}ଟି ପ୍ରମାଣିତ ପଏଣ୍ଟ ଅଛି। ଏସ୍କ୍ରୋ ପଏଣ୍ଟ ଖୋଲିବା ପାଇଁ ଏକ ୱାର୍ଡ କ୍ଲଷ୍ଟର ଯାଞ୍ଚ କରନ୍ତୁ!`
+            : `You have ${state.verifiedPoints} verified pts. Verify a ward cluster to unlock escrowed points!`,
+          'err'
+        );
+        return;
+      }
+      state.verifiedPoints -= cost;
+      if (isBadge) state.isPraniMitra = true;
+      renderAll();
+
+      document.getElementById('voucherTitle').textContent = title;
+      document.getElementById('voucherCode').textContent = `CODE: OD-${ulbProfiles[state.activeUlb].short}-${Math.floor(10000 + Math.random() * 89999)}`;
+      document.getElementById('voucherModal').classList.remove('hidden');
+    }
+
+    function closeVoucherModal() {
+      document.getElementById('voucherModal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // TAB 2: GIS MAP & CLUSTER DISPATCH
+    // =========================================================================
+    function selectMapNode(wKey) {
+      state.selectedWardKey = wKey;
+      renderMapTab();
+    }
+
+    async function verifyWardCluster(wKey) {
+      const w = state.wards[wKey];
+      if (!w) return;
+      const dogsInWard = state.dogs.filter(d => d.wardKey === wKey && !d.verified);
+      const reportDogs = dogsInWard.filter(dog => dog.reportId);
+      const reportIds = reportDogs.map(dog => dog.reportId);
+      const reviewingReports = reportIds.length > 0;
+      const dogsToUpdate = reviewingReports ? reportDogs : dogsInWard;
+      const cleared = reviewingReports ? reportDogs.length : Math.max(dogsInWard.length, w.unverified);
+
+      if (cleared === 0) {
+        showToast(
+          state.lang === 'od' ? 'ୱାର୍ଡ ପୂର୍ବରୁ ଯାଞ୍ଚ ହୋଇଛି' : 'Ward Already Verified',
+          state.lang === 'od' ? `${w.name} ରେ କୌଣସି ଅଯାଞ୍ଚିତ କୁକୁର ବାକି ନାହାନ୍ତି।` : `${w.name} has zero pending strays.`
+        );
+        return;
+      }
+
+      if (reportIds.length) {
+        try {
+          await apiRequest('/reports/review', {
+            method: 'POST',
+            body: JSON.stringify({
+              reportIds,
+              status: 'Verified',
+              reviewNote: 'Reviewed by field operations.'
+            })
+          });
+        } catch (error) {
+          showToast('Review not saved', error.message || 'Backend unavailable. No report status was changed.', 'err');
+          return;
+        }
+      }
+
+      dogsToUpdate.forEach(d => {
+        d.verified = true;
+        d.booster = d.reportId ? 'Report reviewed' : '30 Nov 2027';
+        if (!d.reportId) d.symptom = 'Normal';
+      });
+
+      let unlocked = 0;
+      if (reviewingReports) {
+        unlocked = reportIds.length * 60;
+        state.verifiedPoints += unlocked;
+        state.pendingPoints = Math.max(0, state.pendingPoints - reportIds.length * 10);
+      } else {
+        w.unverified = 0;
+        w.sterilized = Math.min(84, w.sterilized + cleared * 2);
+        w.status = 'safe';
+        unlocked = state.pendingPoints + cleared * 25;
+        state.verifiedPoints += unlocked;
+        state.pendingPoints = 0;
+        state.herdImmunity = Math.min(78.0, +(state.herdImmunity + 0.9).toFixed(1));
+      }
+
+      state.spotLogs.forEach(l => {
+        if (!l.verified && (reviewingReports
+          ? reportIds.includes(l.reportId)
+          : l.ward === w.name)) {
+          l.verified = true;
+          l.status = l.reportId ? 'Reviewed by field team' : 'Verified & Ear-Notched ✓';
+          if (!reviewingReports) l.pts = '+60 Unlocked';
+        }
+      });
+
+      renderAll();
+      if (reportIds.length) await refreshBackendData();
+      showToast(
+        reviewingReports
+          ? (state.lang === 'od' ? 'ରିପୋର୍ଟ ଯାଞ୍ଚ ସମ୍ପୂର୍ଣ୍ଣ!' : 'Report review saved')
+          : (state.lang === 'od' ? 'କ୍ଲଷ୍ଟର ଯାଞ୍ଚ ସମ୍ପୂର୍ଣ୍ଣ!' : 'Cluster review saved'),
+        state.lang === 'od'
+          ? (reviewingReports
+            ? `${w.name} ରେ ${cleared}ଟି ରିପୋର୍ଟ ଯାଞ୍ଚ ହେଲା। +${unlocked} କର୍ମ ପଏଣ୍ଟ।`
+            : `${w.name} ରେ ${cleared}ଟି ରେକର୍ଡ ଯାଞ୍ଚ ହେଲା। +${unlocked} କର୍ମ ପଏଣ୍ଟ ମିଳିଲା!`)
+          : (reviewingReports
+            ? `${cleared} reports reviewed in ${w.name}. +${unlocked} Karma points unlocked.`
+            : `${cleared} records reviewed in ${w.name}. +${unlocked} Karma points unlocked.`)
+      );
+    }
+
+    // =========================================================================
+    // TAB 3: FIELD VET & 200m GEO-FENCE RADAR
+    // =========================================================================
+    function updateRadarDistance(val) {
+      const meters = Number(val);
+      const badge = document.getElementById('radarStatusBadge');
+      const txt = document.getElementById('radarDistText');
+      const btn = document.getElementById('btnVetRelease');
+      const dot = document.getElementById('radarDot');
+      const line = document.getElementById('radarLine');
+      const isOd = state.lang === 'od';
+
+      const pxOffset = Math.min(64, Math.round((meters / 650) * 64));
+      const newX = 75 + pxOffset;
+      dot.setAttribute('cx', newX);
+      line.setAttribute('x2', newX);
+
+      if (meters <= 200) {
+        badge.textContent = isOd ? 'ସୁରକ୍ଷିତ ପରିଧି ✓' : 'SAFE ZONE ✓';
+        badge.className = 'text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700';
+        txt.textContent = isOd ? `${meters} ମିଟର (ଅନୁମତି ଅଛି)` : `${meters}m (Allowed)`;
+        txt.className = 'mono text-emerald-600';
+        dot.setAttribute('fill', '#059669');
+        line.setAttribute('stroke', '#059669');
+        btn.disabled = false;
+        btn.className = 'w-full bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold py-3.5 px-4 rounded-2xl shadow-lg flex items-center justify-center gap-2 text-xs transition';
+        btn.innerHTML = `<i class="fa-solid fa-lock-open"></i><span>${t('vetReleaseBtn')}</span>`;
+      } else {
+        badge.textContent = isOd ? 'ABC-2023 ଲକ୍' : 'ABC-2023 LOCKED';
+        badge.className = 'text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-600';
+        txt.textContent = isOd ? `${meters} ମିଟର (ନିଷିଦ୍ଧ >୨୦୦ମି)` : `${meters}m (BLOCKED >200m)`;
+        txt.className = 'mono text-rose-600';
+        dot.setAttribute('fill', '#E11D48');
+        line.setAttribute('stroke', '#E11D48');
+        btn.disabled = true;
+        btn.className = 'w-full bg-rose-200 text-rose-800 font-extrabold py-3.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-xs cursor-not-allowed';
+        btn.innerHTML = `<i class="fa-solid fa-lock"></i><span>${isOd ? 'ମୁକ୍ତି ବନ୍ଦ: ଭ୍ୟାନ୍‌କୁ ୨୦୦ ମିଟର ପରିଧି ମଧ୍ୟକୁ ଆଣନ୍ତୁ' : 'Release Locked: Move Van Within 200m of Capture'}</span>`;
+      }
+    }
+
+    function executeVetRelease() {
+      if (!document.getElementById('chkNotch').checked || !document.getElementById('chkVaccine').checked) {
+        showToast(
+          state.lang === 'od' ? 'ଯାଞ୍ଚ ତାଲିକା ଆବଶ୍ୟକ' : 'Checklist Required',
+          state.lang === 'od' ? 'ମୁକ୍ତି ପୂର୍ବରୁ ଡାହାଣ କାନ V-ନଚ୍ ଓ ARV ଟୀକା ନିଶ୍ଚିତ କରନ୍ତୁ।' : 'Confirm Right-Ear V-Notch & ARV dose before releasing.',
+          'err'
+        );
+        return;
+      }
+      const nextUnverified = state.dogs.find(d => !d.verified);
+      if (!nextUnverified) {
+        showToast(
+          state.lang === 'od' ? 'ସମସ୍ତ କୁକୁର ଯାଞ୍ଚ ହୋଇସାରିଛି' : 'All Dogs Verified',
+          state.lang === 'od' ? 'ବର୍ତ୍ତମାନ ବ୍ୟାଚ୍‌ର ସମସ୍ତ କୁକୁର ପ୍ରମାଣିତ ହୋଇସାରିଛନ୍ତି।' : 'Every dog in the current kennel batch is verified.'
+        );
+        return;
+      }
+      verifyWardCluster(nextUnverified.wardKey);
+    }
+
+    function generateAwbiReport() {
+      showToast(
+        state.lang === 'od' ? 'AWBI Schedule-III ରପ୍ତାନି ହେଲା' : 'AWBI Schedule-III Exported',
+        state.lang === 'od'
+          ? `${ulbProfiles[state.activeUlb].name} ପାଇଁ ମାସିକ ABC ନିୟମ ୨୦୨୩ ରିପୋର୍ଟ ପ୍ରସ୍ତୁତ ହୋଇଛି।`
+          : `Monthly ABC Rules 2023 compliance summary generated for ${ulbProfiles[state.activeUlb].name}.`
+      );
+    }
+
+    // =========================================================================
+    // TAB 4: DIGITAL PASSPORT & EMERGENCY SOS
+    // =========================================================================
+    function renderPassportCard() {
+      const sel = document.getElementById('passportDogSelect');
+      const dog = state.dogs.find(d => d.id === sel.value) || state.dogs[0];
+      if (!dog) return;
+      const isOd = state.lang === 'od';
+
+      document.getElementById('passDogId').textContent = dog.id;
+      document.getElementById('passDogDesc').textContent = dog.desc;
+      document.getElementById('passWard').textContent = dog.wardName;
+      document.getElementById('passMuzzle').textContent = dog.reportId
+        ? `Report: ${dog.reportId} • Review: ${dog.booster}`
+        : `Animal ID: ${dog.muzzle} • Booster: ${dog.booster}`;
+
+      const card = document.getElementById('passportCard');
+      const badge = document.getElementById('passStatusBadge');
+      const banner = document.getElementById('passClinicalBanner');
+      const cTitle = document.getElementById('passClinicalTitle');
+      const cBody = document.getElementById('passClinicalBody');
+
+      if (dog.verified) {
+        card.className = 'app-card rounded-3xl border-2 border-emerald-600 shadow-lg overflow-hidden';
+        badge.className = 'bg-emerald-400 text-slate-950 text-[10px] font-black px-2.5 py-1 rounded-full';
+        badge.textContent = dog.reportId
+          ? (isOd ? 'ରିପୋର୍ଟ ଯାଞ୍ଚ ହେଲା' : 'REPORT REVIEWED')
+          : (isOd ? 'ARV ଓ V-ନଚ୍ ✓' : 'ARV & V-NOTCHED ✓');
+        banner.className = 'bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-3 text-xs flex items-start gap-2.5';
+        cTitle.className = 'font-extrabold text-emerald-700';
+        cTitle.textContent = dog.reportId
+          ? (isOd ? 'ରିପୋର୍ଟ ଯାଞ୍ଚ; ଚିକିତ୍ସା ସ୍ଥିତି ଅଜଣା' : 'Report reviewed; clinical status unknown')
+          : (isOd ? 'ଜଳାତଙ୍କ ସଂକ୍ରମଣ ବିପଦ ବହୁତ କମ୍' : 'Low Zoonotic Rabies Transmission Risk');
+        cBody.textContent = dog.reportId
+          ? (isOd ? 'ଏହି ରିପୋର୍ଟକୁ ଯାଞ୍ଚ କରାଯାଇଛି। ଟୀକାକରଣ କିମ୍ବା ବନ୍ଧ୍ୟାକରଣ ସ୍ଥିତି ଏହି ରିପୋର୍ଟରେ ନାହିଁ; ପଶୁ ଚିକିତ୍ସକଙ୍କୁ ପଚାରନ୍ତୁ।' : 'This report was reviewed. Vaccination and sterilization status are not recorded here; confirm with a veterinarian.')
+          : (isOd
+            ? 'ପ୍ରମାଣିତ ARV ଟୀକାକରଣ ରେକର୍ଡ ସକ୍ରିୟ ଅଛି। କୌଣସି କାମୁଡ଼ା ବା ଆମ୍ପୁଡ଼ା ହେଲେ ୧୫ ମିନିଟ୍ ସାବୁନରେ ଧୋଇ ସରକାରୀ ARV କ୍ଲିନିକ୍ ସହ ପରାମର୍ଶ କରନ୍ତୁ।'
+            : 'Verified Anti-Rabies Vaccination record active. Wash any scratch/bite with soap for 15 mins and consult nearest Govt ARV Clinic.');
+      } else {
+        card.className = 'app-card rounded-3xl border-2 border-rose-600 shadow-lg overflow-hidden';
+        badge.className = 'bg-rose-500 text-white text-[10px] font-black px-2.5 py-1 rounded-full';
+        badge.textContent = isOd ? 'ଅଯାଞ୍ଚିତ • ARV ଅଜଣା' : 'UNREVIEWED • ARV UNKNOWN';
+        banner.className = 'bg-rose-500/10 border border-rose-500/30 rounded-2xl p-3 text-xs flex items-start gap-2.5';
+        cTitle.className = 'font-extrabold text-rose-600';
+        cTitle.textContent = isOd ? 'ଟୀକାକରଣ ସ୍ଥିତି ଅଜଣା' : 'Vaccination status unknown';
+        cBody.textContent = isOd
+          ? `ଅବସ୍ଥା: ${dog.symptom}। କାମୁଡ଼ିଲେ ତୁରନ୍ତ ଜିଲ୍ଲା ARV କେନ୍ଦ୍ରରେ WHO PEP ଟୀକା ନିଅନ୍ତୁ ଓ ରିପୋର୍ଟ କରନ୍ତୁ।`
+          : `Status: ${dog.symptom}. If bitten, initiate immediate WHO Post-Exposure Prophylaxis (PEP) at District ARV Center & alert Rapid Response.`;
+      }
+    }
+
+    function dispatchSos(type) {
+      const sel = document.getElementById('passportDogSelect');
+      const dog = state.dogs.find(d => d.id === sel.value) || state.dogs[0];
+      state.sosList.unshift({
+        id: `SOS-${105 + state.sosList.length}`,
+        type,
+        ward: dog.wardName,
+        time: state.lang === 'od' ? 'ଏହିକ୍ଷଣି' : 'Just now',
+        note: `Dispatched for ${dog.id} (${dog.gps}). Nearest vet ambulance & ARV desk alerted.`
+      });
+      renderAll();
+      showToast(
+        state.lang === 'od' ? 'SOS ସୂଚନା ପଠାଗଲା!' : `${type} Dispatched!`,
+        state.lang === 'od'
+          ? `GPS ${dog.gps} (${dog.wardName}) ULB ଜରୁରୀକାଳୀନ ଟିମ୍‌କୁ ପଠାଯାଇଛି।`
+          : `GPS ${dog.gps} (${dog.wardName}) shared with ULB Rapid Response & ARV Clinic.`,
+        'warn'
+      );
+    }
+
+    // =========================================================================
+    // TAB 5: ONE HEALTH ANALYTICS & CHART.JS
+    // =========================================================================
+    let oneHealthChartInstance = null;
+    function initOneHealthChart() {
+      const canvas = document.getElementById('oneHealthChart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      if (oneHealthChartInstance) oneHealthChartInstance.destroy();
+
+      oneHealthChartInstance = new Chart(canvas, {
+        data: {
+          labels: ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+          datasets: [
+            {
+              type: 'bar',
+              label: state.lang === 'od' ? 'କୁକୁର କାମୁଡ଼ା ମାମଲା (PEP)' : 'Human Dog Bites (PEP)',
+              data: [585, 558, 530, 492, 448, ulbProfiles[state.activeUlb].bites],
+              backgroundColor: '#F43F5E',
+              borderRadius: 6,
+              yAxisID: 'y'
+            },
+            {
+              type: 'line',
+              label: state.lang === 'od' ? 'ARV ଟୀକାକରଣ ହାର %' : 'Stray ARV Coverage %',
+              data: [52.4, 56.1, 59.8, 63.2, 66.0, state.herdImmunity],
+              borderColor: '#10B981',
+              backgroundColor: '#10B981',
+              tension: 0.35,
+              pointRadius: 4,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { font: { size: 10, weight: 'bold' }, usePointStyle: true } }
+          },
+          scales: {
+            y: { position: 'left', grid: { color: 'rgba(148,163,184,0.15)' } },
+            y1: { position: 'right', min: 45, max: 80, grid: { drawOnChartArea: false } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // MASTER RENDER & LOCALSTORAGE PERSISTENCE
+    // =========================================================================
+    function getWardUnverifiedCount(ward) {
+      const backendPending = backendReports.filter(report =>
+        report.ward === ward.name && report.status === 'Pending review'
+      ).length;
+      return ward.unverified + backendPending;
+    }
+
+    function renderMapTab() {
+      const ulb = ulbProfiles[state.activeUlb];
+      const wardsArr = Object.values(state.wards).map(ward => ({
+        ...ward,
+        unverified: getWardUnverifiedCount(ward)
+      }));
+      const priorityClusters = wardsArr.filter(w => w.unverified >= 5).length;
+      const totalUnverified = wardsArr.reduce((sum, w) => sum + w.unverified, 0);
+      const isOd = state.lang === 'od';
+
+      document.getElementById('gisCityTitle').textContent = isOd ? `${ulb.short} ୱାର୍ଡ GIS ହିଟମ୍ୟାପ୍` : `${ulb.short} Ward GIS Heatmap`;
+      document.getElementById('svgRiverName').textContent = ulb.river;
+      document.getElementById('svgHighwayName').textContent = ulb.highway;
+      document.getElementById('mapHerdPct').textContent = state.herdImmunity;
+      document.getElementById('mapHerdBar').style.width = `${state.herdImmunity}%`;
+      document.getElementById('mapClusterCount').textContent = priorityClusters;
+      document.getElementById('mapUnverifiedTotal').textContent = totalUnverified;
+
+      const sel = wardsArr.find(ward => ward.key === state.selectedWardKey) || wardsArr[0];
+      if (sel) {
+        document.getElementById('gisVanRoute').setAttribute('x2', sel.x);
+        document.getElementById('gisVanRoute').setAttribute('y2', sel.y);
+        document.getElementById('selWardTitle').textContent = sel.name;
+        document.getElementById('selWardMeta').textContent = isOd
+          ? `${sel.unverified} ଅଯାଞ୍ଚିତ • ବନ୍ଧ୍ୟାକରଣ: ${sel.sterilized}% • ବିପଦ: ${sel.risk}`
+          : `${sel.unverified} unverified • Sterilized: ${sel.sterilized}% • Risk: ${sel.risk}`;
+      }
+
+      document.getElementById('gisClusterLayer').innerHTML = wardsArr.map(w => {
+        const isSel = w.key === state.selectedWardKey;
+        const fill = w.status === 'sos' ? '#F43F5E' : (w.unverified >= 5 ? '#F59E0B' : '#10B981');
+        return `
+          <g class="cursor-pointer" onclick="selectMapNode('${w.key}')">
+            ${(w.unverified >= 5 || w.status === 'sos') ? `<circle class="pulse-node" cx="${w.x}" cy="${w.y}" r="22" fill="${fill}" opacity="0.32" />` : ''}
+            <circle cx="${w.x}" cy="${w.y}" r="${isSel ? 16 : 12}" fill="${fill}" stroke="#FFFFFF" stroke-width="${isSel ? 3.5 : 2}" />
+            <text x="${w.x}" y="${w.y + 4}" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="bold">${w.unverified}</text>
+            <rect x="${w.x - 46}" y="${w.y + 16}" width="92" height="16" rx="5" fill="#0F172A" opacity="0.88" />
+            <text x="${w.x}" y="${w.y + 27}" text-anchor="middle" fill="#FFFFFF" font-size="9" font-weight="bold">${w.name.split('•')[1].trim()}</text>
+          </g>
+        `;
+      }).join('');
+
+      document.getElementById('wardQueueContainer').innerHTML = wardsArr.map(w => `
+        <div class="app-subtle rounded-2xl border p-2.5 flex items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="font-extrabold">${w.name}</div>
+            <div class="text-[11px] text-slate-500">${isOd ? `${w.unverified} ଅଯାଞ୍ଚିତ • ${w.sterilized}% ବନ୍ଧ୍ୟାକରଣ` : `${w.unverified} unverified • ${w.sterilized}% sterilized`}</div>
+          </div>
+          ${w.unverified > 0
+            ? `<button onclick="verifyWardCluster('${w.key}')" class="bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl shrink-0">${t('verifyBtn')}</button>`
+            : `<span class="text-[11px] font-extrabold text-emerald-600">${t('doneCheck')}</span>`
+          }
+        </div>
+      `).join('');
+
+      document.getElementById('sosFeedContainer').innerHTML = state.sosList.slice(0, 3).map(s => `
+        <div class="app-card rounded-2xl border border-rose-500/25 p-2.5 text-xs">
+          <div class="flex justify-between font-extrabold text-rose-600">
+            <span>${s.type}</span>
+            <span class="mono text-[10px] text-slate-400">${s.time}</span>
+          </div>
+          <div class="font-bold mt-0.5">${s.ward}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">${s.note}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderAll() {
+      const ulb = ulbProfiles[state.activeUlb];
+      const isOd = state.lang === 'od';
+
+      document.getElementById('hdrVerifiedPts').textContent = state.verifiedPoints;
+      document.getElementById('hdrPendingPts').textContent = state.pendingPoints;
+      document.getElementById('walletBalInline').textContent = state.verifiedPoints;
+
+      const xpProgress = Math.min(100, Math.round((state.verifiedPoints / 300) * 100));
+      document.getElementById('xpVal').textContent = state.verifiedPoints;
+      document.getElementById('xpFillBar').style.width = `${xpProgress}%`;
+      if (state.isPraniMitra || state.verifiedPoints >= 300) {
+        document.getElementById('appUserTitle').textContent = t('certifiedTitle');
+        document.getElementById('xpBannerText').textContent = t('activeRank');
+      } else {
+        document.getElementById('appUserTitle').textContent = t('userTitle');
+        document.getElementById('xpBannerText').textContent = t('nextRank');
+      }
+
+      document.getElementById('spotterHistoryList').innerHTML = state.spotLogs.map(log => `
+        <div class="app-subtle rounded-2xl border p-2.5 flex items-center justify-between text-xs">
+          <div>
+            <div class="font-extrabold mono">${log.dogId} <span class="font-sans font-semibold text-slate-500">• ${log.ward.split('•')[1] || log.ward}</span></div>
+            <div class="text-[11px] font-bold ${log.verified ? 'text-emerald-600' : 'text-amber-600'} mt-0.5">${log.status}</div>
+          </div>
+          <span class="mono text-[11px] font-extrabold ${log.verified ? 'text-emerald-600' : 'text-amber-600'}">${log.pts}</span>
+        </div>
+      `).join('');
+
+      const unverifiedDogs = state.dogs.filter(d => !d.verified);
+      document.getElementById('navVetBadge').textContent = unverifiedDogs.length;
+      if (unverifiedDogs[0]) {
+        document.getElementById('vetDogTarget').textContent = `${unverifiedDogs[0].id} (${unverifiedDogs[0].wardName.split('•')[1].trim()})`;
+      }
+
+      document.getElementById('vetDogsList').innerHTML = state.dogs.map(d => `
+        <div class="app-subtle rounded-2xl border p-3 flex items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="mono font-extrabold">${d.id}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${d.verified ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700'}">
+                ${d.reportId
+                  ? (d.verified ? (isOd ? 'ରିପୋର୍ଟ ଯାଞ୍ଚ ହେଲା' : 'Report reviewed') : d.symptom)
+                  : (d.verified ? (isOd ? 'V-ନଚ୍ ✓' : 'V-Notched ✓') : d.symptom)}
+              </span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1">${d.wardName} • ${d.desc}</div>
+          </div>
+          ${!d.verified
+            ? `<button onclick="verifyWardCluster('${d.wardKey}')" class="bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl shrink-0">${t('releaseBtn')}</button>`
+            : `<span class="text-emerald-600 font-extrabold text-[11px]">${isOd ? 'ସମ୍ପୂର୍ଣ୍ଣ' : 'Done'}</span>`
+          }
+        </div>
+      `).join('');
+
+      const passSel = document.getElementById('passportDogSelect');
+      const prevVal = passSel.value;
+      passSel.innerHTML = state.dogs.map(d => `<option value="${d.id}">${d.id} • ${d.wardName} (${d.reportId
+        ? (d.verified ? (isOd ? 'ରିପୋର୍ଟ ଯାଞ୍ଚ' : 'Report reviewed') : (isOd ? 'ଅଯାଞ୍ଚିତ' : 'Unreviewed'))
+        : (d.verified ? (isOd ? 'ଟୀକାକରଣ ✓' : 'Vaccinated ✓') : (isOd ? 'ଅଯାଞ୍ଚିତ' : 'Unverified'))})</option>`).join('');
+      if (prevVal && state.dogs.some(d => d.id === prevVal)) passSel.value = prevVal;
+
+      document.getElementById('anRiskVal').textContent = ulb.risk;
+      document.getElementById('anRiskTag').textContent = ulb.riskTag;
+      document.getElementById('anBiteVal').textContent = ulb.bites;
+      document.getElementById('anStockVal').textContent = ulb.arv;
+
+      const sortedUlbs = Object.values(ulbProfiles).sort((a, b) => b.coverage - a.coverage);
+      document.getElementById('ulbRankList').innerHTML = sortedUlbs.map((u, idx) => `
+        <div class="app-subtle rounded-2xl border p-2.5 flex items-center gap-2.5 text-xs">
+          <span class="mono font-black w-5 text-center ${idx === 0 ? 'text-amber-500' : 'text-slate-400'}">${idx === 0 ? '🏆' : '#' + (idx + 1)}</span>
+          <div class="flex-1">
+            <div class="flex justify-between font-bold">
+              <span>${u.name}</span>
+              <span class="mono text-emerald-600">${u.coverage}%</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-200 rounded-full mt-1 overflow-hidden">
+              <div class="h-full bg-emerald-600 rounded-full" style="width:${u.coverage}%"></div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      renderMapTab();
+      renderPassportCard();
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem('pashuraksha_v3', JSON.stringify(state));
+      } catch (error) {
+        console.warn('App state could not be saved in local storage.', error);
+      }
+      stateRevision += 1;
+      localStateDirty = true;
+      queueBackendSync();
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem('pashuraksha_v3');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = Object.assign(createInitialState(), parsed);
+        }
+      } catch (error) {
+        console.warn('Saved local app state could not be loaded.', error);
+      }
+    }
+
+    function resetDemoState() {
+      try { localStorage.removeItem('pashuraksha_v3'); } catch (e) {}
+      state = createInitialState();
+      document.getElementById('ulbSelector').value = 'bmc';
+      setViewportMode('mobile');
+      setTheme('kalinga');
+      applyLanguage();
+      populateWards();
+      switchTab('spot');
+      showToast('Demo Reset Complete', 'All counters, clusters & Karma wallet restored to initial state.');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      setViewportMode(state.viewportMode || 'mobile');
+      setTheme(state.theme || 'kalinga');
+      document.getElementById('ulbSelector').value = state.activeUlb || 'bmc';
+      populateWards();
+      applyLanguage();
+      renderAll();
+      initTensorFlowVision();
+      updatePhoneClock();
+      setInterval(updatePhoneClock, 15000);
+      localStateDirty = false;
+      connectBackend();
+    });
+  </script>
+</body>
+</html>
